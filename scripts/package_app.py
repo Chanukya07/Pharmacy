@@ -11,7 +11,7 @@ def main():
     output = ROOT / "dist" / "Pharmacy-Desk-Offline.zip"
     output.parent.mkdir(exist_ok=True)
     files = [ROOT / name for name in (
-        "app.py", "README.md", "COUNCIL_TODO.md", "start-pharmacy.sh", "start-pharmacy.bat",
+        "app.py", "VERSION", "README.md", "COUNCIL_TODO.md", "start-pharmacy.sh", "start-pharmacy.bat",
         "scripts/launch.py",
     ) if (ROOT / name).exists()]
     files += sorted((ROOT / "static").glob("*"))

@@ -20,6 +20,8 @@ from urllib.parse import parse_qs, urlparse
 
 ROOT = Path(__file__).resolve().parent
 DB_PATH = Path(os.environ.get("PHARMACY_DB", ROOT / "data" / "pharmacy.sqlite"))
+APP_VERSION = ((ROOT / "VERSION").read_text(encoding="utf-8").strip()
+               if (ROOT / "VERSION").is_file() else "development")
 MAX_SQLITE_INT = (1 << 63) - 1
 MAX_QUANTITY = 1_000_000
 SCHEMA_VERSION = 1
@@ -1462,6 +1464,9 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/health":
             with connect() as con:
                 return self.send_data({"status": "ok", "application": "pharmacy-desk",
+                                       "version": APP_VERSION,
+                                       "installation": hashlib.sha256(
+                                           str(DB_PATH.resolve()).encode("utf-8")).hexdigest()[:12],
                                        "products": con.execute(
                     "SELECT COUNT(*) FROM products").fetchone()[0]})
         if path in ("/", "/app.js", "/erp.js", "/accounts.js", "/style.css", "/erp.css"):

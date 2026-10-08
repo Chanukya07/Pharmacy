@@ -4,6 +4,10 @@ const rupees = paise => `₹${(paise / 100).toFixed(2)}`;
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; };
 const money = input => Math.round(Number(input || 0) * 100);
+api('/health').then(health => {
+  const version = $('#app-version');
+  if (version) version.textContent = `Version ${health.version || 'unknown'}`;
+}).catch(() => { /* Normal page loaders display connection failures. */ });
 const message = (text, error = false) => {
   const el = $('#message');
   el.textContent = text;

@@ -593,7 +593,14 @@ loadRecent();
 refreshPartyLists();
 $('#overview-date').addEventListener('change', loadRecent);
 $('#topbar-new-bill').onclick = () => showPage('sale');
-$('#menu-toggle').onclick = () => $('#sidebar').classList.toggle('open');
+function setNavigationOpen(open) {
+  $('#sidebar').classList.toggle('open', open);
+  $('#nav-backdrop').hidden = !open;
+  $('#menu-toggle').setAttribute('aria-expanded', String(open));
+}
+$('#menu-toggle').setAttribute('aria-expanded', 'false');
+$('#menu-toggle').onclick = () => setNavigationOpen(!$('#sidebar').classList.contains('open'));
+$('#nav-backdrop').onclick = () => setNavigationOpen(false);
 $$('[data-jump]').forEach(button => button.onclick = () => showPage(button.dataset.jump));
-$$('#sidebar button[data-page]').forEach(button => button.addEventListener('click', () => $('#sidebar').classList.remove('open')));
-document.addEventListener('keydown', event => { if (event.key === 'Escape') $('#sidebar').classList.remove('open'); });
+$$('#sidebar button[data-page]').forEach(button => button.addEventListener('click', () => setNavigationOpen(false)));
+document.addEventListener('keydown', event => { if (event.key === 'Escape') setNavigationOpen(false); });

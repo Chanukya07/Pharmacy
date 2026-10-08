@@ -69,6 +69,7 @@ kbd { border: 1px solid #d3dce6; border-radius: 4px; background: #f8fafc; color:
 .topbar-new-bill kbd { color: #e7ebff; background: #ffffff1d; border-color: #ffffff45; }
 #menu-toggle { display: none; width: 34px; height: 34px; padding: 8px; border: 1px solid var(--line); border-radius: 6px; background: #fff; }
 #menu-toggle span { display: block; height: 2px; margin: 3px 0; background: #40556b; }
+#nav-backdrop { display: none; }
 main { max-width: 1770px; min-height: calc(100vh - 93px); margin-left: 218px; padding: 20px 24px 26px; }
 .page { max-width: 1460px; margin: 0 auto; }
 footer { display: flex; align-items: center; justify-content: flex-end; gap: 12px; margin-left: 218px; padding: 0 24px 14px; color: #95a2b0; font-size: .69rem; }
@@ -171,6 +172,7 @@ input:focus, select:focus, textarea:focus { border-color: #697dd3; box-shadow: 0
 .table-wrap { overflow-x: auto; margin: 10px 0; scrollbar-color: #bdcbd9 #eef2f6; }
 .data-card { border: 1px solid var(--line); border-radius: 6px; background: #fff; }
 .data-card table { min-width: 600px; }
+.stock-valuation-note { margin: 8px 0 14px; padding: 8px 10px; border-left: 3px solid #aebce8; border-radius: 0 5px 5px 0; background: #f7f9fe; font-size: .73rem; }
 table { width: 100%; border-collapse: collapse; font-size: .78rem; }
 th, td { padding: 9px 10px; border-bottom: 1px solid #e8edf2; vertical-align: middle; text-align: left; }
 th { background: #f5f7fa; color: #718398; font-size: .67rem; font-weight: 800; letter-spacing: .055em; text-transform: uppercase; white-space: nowrap; }
@@ -329,6 +331,7 @@ dialog label { margin-bottom: 10px; }
 @media (max-width: 850px) {
   #sidebar { transform: translateX(-100%); transition: transform .18s ease; box-shadow: 12px 0 35px #0e1a3050; }
   #sidebar.open { transform: translateX(0); }
+  #nav-backdrop:not([hidden]) { position: fixed; inset: 0; z-index: 35; display: block; width: 100%; height: 100%; padding: 0; border: 0; border-radius: 0; background: #13233b73; }
   .topbar, main, footer { margin-left: 0; }
   #menu-toggle { display: block; }
   .topbar { justify-content: flex-start; }
@@ -410,4 +413,24 @@ dialog label { margin-bottom: 10px; }
   #report-form button { grid-column: 1 / -1; }
   .legacy-panel, .backup-panel { align-items: stretch; flex-direction: column; }
   .register-card, .report-columns > div { padding: 11px; }
+  .table-wrap.data-card, .expense-table-wrap { overflow: visible; border: 0; background: transparent; }
+  .data-card table, .expense-table { min-width: 0; border-collapse: separate; }
+  .data-card thead, .expense-table thead { display: none; }
+  #stock-body, .expense-table tbody { display: block; }
+  #stock-body tr[data-id], .expense-table tbody tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; margin-bottom: 8px; padding: 11px; border: 1px solid var(--line); border-radius: 7px; background: #fff; box-shadow: 0 2px 5px #18314f0a; }
+  #stock-body tr[data-id]:focus-visible { outline: 2px solid #788ae1; outline-offset: 2px; }
+  #stock-body tr[data-id] td, .expense-table tbody td { display: block; min-width: 0; padding: 0; border: 0; overflow-wrap: anywhere; }
+  #stock-body tr[data-id] td::before, .expense-table tbody td::before { content: attr(data-label); display: block; margin-bottom: 3px; color: #7c8da0; font-size: .62rem; font-weight: 800; letter-spacing: .055em; text-transform: uppercase; }
+  #stock-body tr[data-id] td:first-child { grid-column: 1 / -1; padding-bottom: 8px; border-bottom: 1px solid #edf1f5; color: #2d435f; font-size: .86rem; }
+  #stock-body tr[data-id] td:last-child { grid-column: 1 / -1; color: #344f81; font-weight: 750; }
+  #stock-body tr:not([data-id]) { display: block; padding: 12px; border: 1px solid var(--line); border-radius: 7px; background: #fff; }
+  #stock-body tr:not([data-id]) td { display: block; padding: 0; border: 0; }
+  #stock-body .batch-row { margin: -4px 0 9px; padding: 10px; border-color: #d7e0ed; background: #f7f9fd; }
+  #stock-body .batch-row .stock-detail { line-height: 1.65; }
+  .stock-pagination { justify-content: space-between; }
+  .expense-table tbody td:nth-child(3) { grid-column: 1 / -1; }
+  .expense-table tbody td:last-child { text-align: right; color: #344f81; font-weight: 750; }
+  .expense-table tbody tr:has(td[colspan]) { display: block; }
+  .expense-table tbody td[colspan] { display: block; }
+  footer > span { text-align: center; line-height: 1.5; }
 }

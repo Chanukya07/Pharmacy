@@ -6,6 +6,7 @@ Requires Playwright and Chromium on a development machine. No live data is used.
 import argparse
 import json
 import os
+import re
 import shutil
 import socket
 import sqlite3
@@ -230,6 +231,13 @@ def main():
                             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), (name, width)
                             if options.screenshots and name in ("dashboard", "sale", "accounts", "stock"):
                                 page.screenshot(path=str(options.screenshots / f"{name}-{width}.png"), full_page=True)
+                    page.evaluate("showPage('dashboard')")
+                    page.locator("#menu-toggle").click()
+                    expect(page.locator("#sidebar")).to_have_class(re.compile(r"\bopen\b"))
+                    expect(page.locator("#nav-backdrop")).to_be_visible()
+                    page.locator("#nav-backdrop").click(position={"x": 380, "y": 400})
+                    expect(page.locator("#nav-backdrop")).to_be_hidden()
+                    expect(page.locator("#sidebar")).not_to_have_class(re.compile(r"\bopen\b"))
                     assert not errors, errors
                     assert not external, external
                     browser.close()

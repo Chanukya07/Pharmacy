@@ -76,7 +76,7 @@ accountsPage.innerHTML = `
         <button type="submit">Show expenses</button>
       </form>
     </div>
-    <div class="table-wrap"><table><thead><tr><th>Date</th><th>Category</th><th>Description</th><th>Method</th><th>Amount</th></tr></thead><tbody id="expense-items"></tbody></table></div>
+    <div class="table-wrap expense-table-wrap"><table class="expense-table"><thead><tr><th>Date</th><th>Category</th><th>Description</th><th>Method</th><th>Amount</th></tr></thead><tbody id="expense-items"></tbody></table></div>
   </div>`;
 $('#reports').before(accountsPage);
 
@@ -303,7 +303,7 @@ async function loadExpenses() {
     if (revision !== expenseListRevision) return;
     $('#expense-total').textContent = `Total ${rupees(data.total_paise)}`;
     $('#expense-items').innerHTML = data.items.length ? data.items.map(item =>
-      `<tr><td>${esc(item.date)}</td><td>${esc(item.category)}</td><td>${esc(item.description)}</td><td>${esc(item.method)}</td><td>${rupees(item.amount_paise)}</td></tr>`
+      `<tr><td data-label="Date">${esc(item.date)}</td><td data-label="Category">${esc(item.category)}</td><td data-label="Description">${esc(item.description)}</td><td data-label="Method">${esc(item.method)}</td><td data-label="Amount">${rupees(item.amount_paise)}</td></tr>`
     ).join('') : '<tr><td colspan="5">No expenses in this period.</td></tr>';
   } catch (e) { message(e.message, true); }
 }

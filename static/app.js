@@ -59,6 +59,9 @@ function showPage(page) {
   const selected = $(`nav button[data-page="${page}"]`);
   if (selected) $('#page-title').textContent = selected.textContent.trim();
   $('#sidebar').classList.remove('open');
+  const backdrop = $('#nav-backdrop');
+  if (backdrop) backdrop.hidden = true;
+  $('#menu-toggle')?.setAttribute('aria-expanded', 'false');
   $('#message').hidden = true;
   if (page === 'dashboard') {
     loadSummary();
@@ -661,7 +664,7 @@ async function loadStock() {
     $('span',controls).textContent = `${first}–${last} of ${count.total} products`;
     $('[data-direction="prev"]',controls).disabled = stockOffset === 0;
     $('[data-direction="next"]',controls).disabled = last >= count.total;
-    $('#stock-body').innerHTML = items.length ? items.map(p => `<tr data-id="${p.id}" tabindex="0" title="Show batch details"><td>${esc(p.name)}</td><td>${esc(p.unit)}</td><td>${p.stock}</td><td>${p.quarantine}</td><td>${rupees(p.estimated_cost_paise)}</td></tr>`).join('') : `<tr><td colspan="5">${$('#stock-search').value ? 'No matching products.' : 'No stock yet. Record a purchase to add stock.'}</td></tr>`;
+    $('#stock-body').innerHTML = items.length ? items.map(p => `<tr data-id="${p.id}" tabindex="0" title="Show batch details"><td data-label="Product">${esc(p.name)}</td><td data-label="Unit">${esc(p.unit)}</td><td data-label="On shelf">${p.stock}</td><td data-label="Quarantine">${p.quarantine}</td><td data-label="Est. shelf value">${rupees(p.estimated_cost_paise)}</td></tr>`).join('') : `<tr><td colspan="5">${$('#stock-search').value ? 'No matching products.' : 'No stock yet. Record a purchase to add stock.'}</td></tr>`;
     $$('#stock-body tr[data-id]').forEach(row => row.onclick = async () => {
       if (row.nextElementSibling?.classList.contains('batch-row')) { row.nextElementSibling.remove(); return; }
       const detail = document.createElement('tr'); detail.className = 'batch-row';

@@ -4,10 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Pharmacy Desk | Billing and stock</title>
-  <link rel="stylesheet" href="/erp.css">
-  <script src="/app.js" defer></script>
-  <script src="/erp.js" defer></script>
-  <script src="/accounts.js" defer></script>
+  <link rel="stylesheet" href="/erp.css?v=1.1.2">
+  <script src="/app.js?v=1.1.2" defer></script>
+  <script src="/erp.js?v=1.1.2" defer></script>
+  <script src="/accounts.js?v=1.1.2" defer></script>
 </head>
 <body>
   <svg xmlns="http://www.w3.org/2000/svg" class="icon-sprite" aria-hidden="true">
@@ -24,6 +24,7 @@
     <symbol id="icon-plus" viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></symbol>
     <symbol id="icon-arrow" viewBox="0 0 24 24"><path d="M4 12h15m-6-6 6 6-6 6"/></symbol>
   </svg>
+  <button id="nav-backdrop" type="button" aria-label="Close navigation" tabindex="-1" hidden></button>
   <nav aria-label="Main navigation" id="sidebar">
     <div class="brand"><span class="brand-mark"><svg><use href="#icon-cross"/></svg></span><span><strong>Pharmacy Desk</strong><small>STORE OPERATIONS</small></span></div>
     <div class="nav-group"><span class="nav-label">OVERVIEW</span>
@@ -58,7 +59,7 @@
       <div class="module-heading"><div><span class="eyebrow">INVENTORY</span><h2>Stock register</h2><p>Shelf stock, quarantined items and batch movements.</p></div><div class="heading-actions"><a class="button-link export-link" href="/export/stock.csv" download>Export CSV</a><button type="button" data-jump="purchase" class="heading-action"><svg><use href="#icon-plus"/></svg> Purchase entry</button></div></div>
       <div class="list-toolbar"><label>Find a product <input id="stock-search" type="search" placeholder="Search name, brand or medicine" autocomplete="off"></label><p class="hint">Showing stocked items. Search the catalog to find any product. Select a row for batches and movements.</p></div>
       <div class="table-wrap data-card"><table><thead><tr><th>Product</th><th>Unit</th><th>On shelf</th><th>Quarantine</th><th>Est. shelf value</th></tr></thead><tbody id="stock-body"></tbody></table></div>
-      <p class="hint">Estimated shelf value uses each batch’s shelf units × latest entered unit cost. It includes expired shelf stock and excludes quarantine. It is not historical acquisition value or profit.</p>
+      <p class="hint stock-valuation-note">Estimated shelf value uses each batch’s shelf units × latest entered unit cost. It includes expired shelf stock and excludes quarantine. It is not historical acquisition value or profit.</p>
       <form id="adjust-form" class="panel" hidden>
         <h3>Correct a batch count</h3>
         <p id="adjust-batch-label"></p><input name="batch_id" type="hidden">

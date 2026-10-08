@@ -21,6 +21,20 @@ Download the ready-to-run [offline package](dist/Pharmacy-Desk-Offline.zip). The
 
 If a browser does not open automatically, use the local address printed in the terminal, on the same computer. Opening `static/index.html` directly does not work. You can also start the server with `python3 app.py` (or `py -3 app.py` on Windows).
 
+On Windows, extract the complete ZIP before double-clicking the launcher; do not run the BAT file from inside the ZIP preview. The launcher now keeps its terminal visible and explains missing files, an unsupported Python version, unwritable folders, occupied ports, and database startup errors. Detailed server diagnostics are appended to `data/startup.log`; this log contains operational messages, not a copy of the database. If Windows says Python is missing, install Python 3.10 or newer from python.org, select **Add python.exe to PATH**, and run the launcher again.
+
+### Apply an update without losing records
+
+GitHub changes cannot alter an offline copy that is already running. Check the version at the bottom of the application. To update safely:
+
+1. In the old application, open **Settings & backup** and download a database backup.
+2. Close the old Pharmacy Desk terminal window completely. An old process on port 8765 will otherwise continue serving the old files.
+3. Download the newest `Pharmacy-Desk-Offline.zip` from GitHub and extract the complete ZIP.
+4. Copy the old folder's entire `data` directory into the new extracted `Pharmacy-Desk` folder. The new package never contains or overwrites `data`.
+5. Double-click the new `start-pharmacy.bat`. Confirm the new version at the bottom and verify the daily register.
+
+If an older or different extracted copy is still running, the launcher now refuses to silently open it and tells you to close its terminal. Keep the downloaded backup until the updated copy has been checked.
+
 This cloud onboarding interface cannot expose a shareable browser preview of the local server. Download and run the package on your own computer for daily offline use.
 
 ## Daily workflows

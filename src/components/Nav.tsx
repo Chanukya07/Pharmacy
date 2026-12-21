@@ -16,8 +16,8 @@ export default function Nav({ name, role, logoutAction }: { name: string; role: 
   return (
     <header className="no-print sticky top-0 z-10 border-b bg-white" style={{ borderColor: "var(--line)" }}>
       <div className="mx-auto flex max-w-7xl items-center gap-3 px-4 py-2">
-        <span className="font-semibold" style={{ color: "var(--brand)" }}>Pharmacy Desk</span>
-        <button className="btn-ghost ml-auto md:hidden" onClick={() => setOpen(!open)} aria-label="Menu">☰</button>
+        <span className="whitespace-nowrap font-semibold" style={{ color: "var(--brand)" }}>Pharmacy Desk</span>
+        <div className="ml-auto md:hidden"><button className="btn-ghost" onClick={() => setOpen(!open)} aria-label="Menu">☰</button></div>
         <nav className={`${open ? "flex" : "hidden"} absolute left-0 right-0 top-full flex-col gap-1 border-b bg-white p-3 md:static md:flex md:flex-row md:flex-wrap md:border-0 md:p-0`}>
           {links.map(([href, label]) => {
             const active = href === "/" ? path === "/" : path.startsWith(href);
@@ -28,10 +28,11 @@ export default function Nav({ name, role, logoutAction }: { name: string; role: 
               </Link>
             );
           })}
+          <form action={logoutAction} className="md:hidden"><button className="rounded-lg px-3 py-1.5 text-sm text-red-600">Sign out ({name})</button></form>
         </nav>
         <form action={logoutAction} className="hidden items-center gap-2 text-sm md:flex md:ml-auto">
           <span style={{ color: "var(--muted)" }}>{name}</span>
-          <button className="btn-ghost">Sign out</button>
+          <button className="btn-ghost whitespace-nowrap">Sign out</button>
         </form>
       </div>
     </header>

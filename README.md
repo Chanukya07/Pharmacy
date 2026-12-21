@@ -1,0 +1,56 @@
+# Pharmacy Desk
+
+Billing and inventory for Indian medical stores. Next.js (App Router, TypeScript), Tailwind, PostgreSQL + Prisma. Mobile friendly. Works offline when run locally; deployable to Vercel.
+
+## Features
+- Product master (salt, strength, pack size, HSN, GST, Schedule H/H1/X) with CSV/Excel import
+- Purchases with batch, expiry, MRP, rate, free quantity (manual or CSV/Excel import)
+- POS billing: search by name or salt, FEFO batch selection, discounts, strips or loose units
+- GST invoice (HSN, CGST/SGST or IGST, round-off, amount in words): A4, A5, 80 mm, 58 mm print, PDF, WhatsApp share link
+- Same-composition alternatives that are in stock
+- Batch-wise stock, low-stock and near-expiry alerts, expiry returns to supplier
+- Customers, doctors, Schedule H/H1 register (patient and doctor required for scheduled drugs)
+- Reports: daily sales, profit by item and batch, GST summary and GSTR-1 style CSV, stock valuation
+- Owner and staff logins (owner-only: reports, settings, users)
+
+## Setup (local, works offline)
+Requires Node 20+ and PostgreSQL 14+.
+
+```bash
+cp .env.example .env              # edit SESSION_SECRET (32+ random chars) and the seed owner password
+docker compose up -d              # or use your own Postgres and set DATABASE_URL
+npm install
+npx prisma migrate deploy
+npm run db:seed                   # ~50 sample medicines, owner and staff users
+npm run build && npm start        # or: npm run dev
+```
+
+Open http://localhost:3000. Seeded logins: owner (password from `SEED_OWNER_PASSWORD`) and `staff` / `staff123`. **Change both passwords in Settings → Users before real use.** Then fill in store name, GSTIN, state code and licence number in Settings.
+
+Because the database runs on your own machine, billing keeps working with no internet. Install the app from the browser menu ("Install app") for a desktop/phone shortcut. The service worker caches the app shell only; queuing bills while the server is unreachable is not implemented.
+
+## Deploy to Vercel
+1. Create a hosted PostgreSQL database (Neon, Supabase, etc.) and copy its connection string.
+2. Import the repo in Vercel; set `DATABASE_URL`, `SESSION_SECRET`, and optionally the `SEED_*` variables.
+3. Run migrations once: `DATABASE_URL=... npx prisma migrate deploy`, then `npm run db:seed` if you want sample data.
+
+## Tests
+```bash
+npm test        # GST and stock math (Vitest)
+npm run lint    # type check
+```
+
+## Drug data providers
+All medicine lookups go through `DrugDataProvider` (`src/lib/drug/types.ts`).
+- `LocalProvider` (default) uses your own product master.
+- `LicensedProvider` is a stub. To use a licensed source (e.g. CIMS, Eka Care): get an API key from the vendor, set `DRUG_PROVIDER=licensed`, `DRUG_API_KEY`, `DRUG_API_BASE_URL`, and implement the four methods in `src/lib/drug/LicensedProvider.ts`.
+
+## Import formats
+- Products: `name, brand, manufacturer, salt, strength, form, packSize, hsn, gstRate, schedule, reorderLevel`
+- Purchases: `invoiceNo, supplier, date, product, batchNo, expiry (MM/YY), mrp, rate, qty, free` (product names must exist)
+
+## Notes
+- Money is stored as integer paise; stock as base units (tablets, ml). MRP is GST-inclusive, so tax is carved out of the net amount.
+- Seed medicine names, manufacturers and prices are illustrative sample data, not a real catalogue.
+- GSTR-1 export is a helper for review, not a filing-ready return.
+- The bill screen's running total uses the earliest batch's MRP; the saved invoice prices each batch at its own MRP.

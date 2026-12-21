@@ -1,0 +1,71 @@
+import { formatINR } from "@/lib/gst";
+import { mmYY, type Invoice } from "@/lib/invoice";
+
+export default function InvoiceView({ inv, fmt, duplicate }: { inv: Invoice; fmt: string; duplicate?: boolean }) {
+  const { sale, settings: s, slabs } = inv;
+  const thermal = fmt === "80mm" || fmt === "58mm";
+  const width = fmt === "80mm" ? "76mm" : fmt === "58mm" ? "54mm" : fmt === "A5" ? "148mm" : "210mm";
+  const page = thermal ? `${fmt} auto` : fmt;
+  const small = fmt === "58mm" ? "10px" : thermal ? "11px" : "12px";
+  return (
+    <div className="mx-auto bg-white p-3" style={{ width, maxWidth: "100%", fontSize: small, color: "#111" }}>
+      <style>{`@media print { @page { size: ${page}; margin: ${thermal ? "2mm" : "8mm"}; } }`}</style>
+      <div className="text-center">
+        <div style={{ fontSize: thermal ? "14px" : "18px", fontWeight: 700 }}>{s.storeName}</div>
+        {s.address && <div>{s.address}</div>}
+        <div>{[s.phone && `Ph: ${s.phone}`, s.gstin && `GSTIN: ${s.gstin}`, s.dlNo && `DL: ${s.dlNo}`].filter(Boolean).join(" · ")}</div>
+        <div className="mt-1 font-semibold">TAX INVOICE{duplicate ? " (DUPLICATE COPY)" : ""}</div>
+      </div>
+      <div className="my-2 flex justify-between border-y py-1">
+        <span>No: {sale.invoiceNo}</span><span>{sale.date.toLocaleString("en-IN")}</span>
+      </div>
+      {(sale.customer || sale.doctor) && (
+        <div className="mb-2">
+          {sale.customer && <div>Customer: {sale.customer.name} {sale.customer.phone && `(${sale.customer.phone})`}</div>}
+          {sale.patientName && <div>Patient: {sale.patientName}</div>}
+          {sale.doctor && <div>Doctor: Dr. {sale.doctor.name} {sale.doctor.regNo && `(Reg. ${sale.doctor.regNo})`}</div>}
+        </div>
+      )}
+      {thermal ? (
+        <div>
+          {sale.items.map((i) => (
+            <div key={i.id} className="border-b py-1">
+              <div className="font-medium">{i.batch.product.name}</div>
+              <div className="flex justify-between"><span>{i.qty} × {formatINR(i.unitMrpPaise)} · B:{i.batch.batchNo} · E:{mmYY(i.batch.expiry)}</span><span>{formatINR(i.totalPaise)}</span></div>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <table className="w-full border-collapse">
+          <thead><tr className="border-b text-left">{["#", "Item", "HSN", "Batch", "Exp", "Qty", "MRP", "Disc", "GST%", "Amount"].map((h) => <th key={h} className="py-1 pr-1">{h}</th>)}</tr></thead>
+          <tbody>
+            {sale.items.map((i, n) => (
+              <tr key={i.id} className="border-b">
+                <td className="py-1 pr-1">{n + 1}</td><td className="pr-1">{i.batch.product.name}</td><td className="pr-1">{i.batch.product.hsn}</td>
+                <td className="pr-1">{i.batch.batchNo}</td><td className="pr-1">{mmYY(i.batch.expiry)}</td><td className="pr-1">{i.qty}</td>
+                <td className="pr-1">{formatINR(i.lineMrpPaise)}</td><td className="pr-1">{i.discountPaise ? formatINR(i.discountPaise) : "-"}</td>
+                <td className="pr-1">{i.gstRate}</td><td className="text-right">{formatINR(i.totalPaise)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      <div className="mt-2 ml-auto" style={{ maxWidth: thermal ? "100%" : "60%" }}>
+        {([["Taxable value", sale.subtotalPaise], ...(sale.interState ? [["IGST", sale.igstPaise]] : [["CGST", sale.cgstPaise], ["SGST", sale.sgstPaise]]), ["Round off", sale.roundOffPaise]] as [string, number][]).map(([k, v]) => (
+          <div key={k} className="flex justify-between"><span>{k}</span><span>{formatINR(v)}</span></div>
+        ))}
+        <div className="mt-1 flex justify-between border-t pt-1 text-base font-bold"><span>Grand total</span><span>{formatINR(sale.totalPaise)}</span></div>
+      </div>
+      <div className="mt-1">{inv.words}</div>
+      {inv.savingsPaise > 0 && <div>You saved {formatINR(inv.savingsPaise)} on MRP</div>}
+      {!thermal && (
+        <table className="mt-2 w-full border-collapse text-left"><thead><tr className="border-b"><th>GST %</th><th>Taxable</th><th>{sale.interState ? "IGST" : "CGST"}</th><th>{sale.interState ? "" : "SGST"}</th></tr></thead>
+          <tbody>{slabs.map((g) => (<tr key={g.rate}><td>{g.rate}%</td><td>{formatINR(g.taxablePaise)}</td><td>{formatINR(sale.interState ? g.igstPaise : g.cgstPaise)}</td><td>{sale.interState ? "" : formatINR(g.sgstPaise)}</td></tr>))}</tbody></table>
+      )}
+      <div className="mt-3 border-t pt-1 text-center" style={{ fontSize: "10px" }}>
+        {sale.items.some((i) => i.batch.product.schedule !== "NONE") && <div>Schedule H/H1 drugs sold on the prescription of a registered medical practitioner.</div>}
+        <div>{s.footerNote}</div><div>E. &amp; O.E. {s.pharmacist && `· Pharmacist: ${s.pharmacist}`}</div>
+      </div>
+    </div>
+  );
+}

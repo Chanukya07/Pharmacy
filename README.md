@@ -11,10 +11,20 @@ Billing and inventory for Indian medical stores. Next.js (App Router, TypeScript
 - Owner-only stock correction with reason and history
 - Optional store logo and UPI payment QR (UPI and credit bills) on invoices
 - Batch-wise stock, low-stock and near-expiry alerts, expiry returns to supplier
+- Smart reordering with purchase order drafts per distributor (see below)
 - Sales returns and bill cancellation with credit notes (owner only); stock goes back to the same batch
 - Customers, doctors, Schedule H/H1 register (patient and doctor required for scheduled drugs)
 - Reports: daily sales, profit by item and batch, GST summary and GSTR-1 style CSV, stock valuation
 - Owner and staff logins (owner-only: reports, settings, users)
+
+## Reordering
+The Reorder page lists medicines that will run out within the next N days (default 14) or are at their reorder level (the product's, else the low-stock level in Settings), grouped by the distributor of the latest purchase.
+
+- Daily sale = units sold minus returns over the last 90 days, divided by the days since the product was first stocked (at least 7, at most 90).
+- Stock is used first-expiry-first. Expired batches are ignored; a batch expiring inside the period counts only up to its expiry.
+- Suggested packs cover the sales stock cannot meet and leave the reorder level at the end of the period.
+- Draft and approved orders count as "on order" until a purchase of that medicine from that distributor is entered after the order (part deliveries close the line too), or for 30 days.
+- Owner and staff can draft, edit, print and export CSV; only the owner approves. Nothing is sent automatically and stock never changes.
 
 ## Setup (local, works offline)
 Requires Node 20+ and PostgreSQL 14+.

@@ -45,6 +45,13 @@ npm run lint    # type check
 DATABASE_URL=<test-db-url> npx prisma migrate deploy && TEST_DATABASE_URL=<test-db-url> npm test
 ```
 
+## Prescription reader
+**Scan Rx** reads a photo of a prescription with the Claude API, matches each line to your product master and, after you review it, pre-fills a bill. It never saves or finalizes a sale.
+
+Set `ANTHROPIC_API_KEY` to turn it on (the page says so when it is missing). `PRESCRIPTION_MODEL` overrides the model (default `claude-opus-5-6`, which needs 30-day data retention on your Anthropic organisation; with the default model a request declined by a safety check is retried on Anthropic's fallback model).
+
+The photo is shrunk in the browser and sent to Anthropic. This app does not store or log it. Quantities that are not clearly written are left for you to enter, and a product whose strength, composition or form differs from the paper needs an explicit tick.
+
 ## Drug data providers
 All medicine lookups go through `DrugDataProvider` (`src/lib/drug/types.ts`).
 - `LocalProvider` (default) uses your own product master.

@@ -11,6 +11,7 @@ Billing and inventory for Indian medical stores. Next.js (App Router, TypeScript
 - Owner-only stock correction with reason and history
 - Optional store logo and UPI payment QR (UPI and credit bills) on invoices
 - Batch-wise stock, low-stock and near-expiry alerts, expiry returns to supplier
+- Smart reordering with purchase order drafts per distributor (see below)
 - Sales returns and bill cancellation with credit notes (owner only); stock goes back to the same batch
 - Customers, doctors, Schedule H/H1 register (patient and doctor required for scheduled drugs)
 - Reports: daily sales, profit by item and batch, GST summary and GSTR-1 style CSV, stock valuation
@@ -22,6 +23,15 @@ On the bill screen, scan a strip or box to add it; the batch is chosen first-exp
 - **USB scanner:** must type the code and press Enter (the usual default). No field needs to be clicked. A burst of 6 or more characters with under 50 ms between keys is read as a scan, and the field it landed in is restored. Shorter or slower input (e.g. some Bluetooth scanners) works if the barcode box is clicked first.
 - **Camera:** tap Camera. Browsers allow it only on `https://` or `localhost`, so a phone on your shop Wi-Fi needs HTTPS.
 - **GS1:** DataMatrix / GS1-128 text starting with AI `01` (also the `(01)` form and Digital Link `/01/` URLs) is reduced to its GTIN, so it matches the EAN-13 (or UPC-A) link. Batch, expiry and serial in the code are ignored: stock batches are still picked by expiry. GS1 data without a leading `01` and other QR text are rejected. UPC-E is not expanded.
+
+## Reordering
+The Reorder page lists medicines that will run out within the next N days (default 14) or are at their reorder level (the product's, else the low-stock level in Settings), grouped by the distributor of the latest purchase.
+
+- Daily sale = units sold minus returns over the last 90 days, divided by the days since the product was first stocked (at least 7, at most 90).
+- Stock is used first-expiry-first. Expired batches are ignored; a batch expiring inside the period counts only up to its expiry.
+- Suggested packs cover the sales stock cannot meet and leave the reorder level at the end of the period.
+- Draft and approved orders count as "on order" until a purchase of that medicine from that distributor is entered after the order (part deliveries close the line too), or for 30 days.
+- Owner and staff can draft, edit, print and export CSV; only the owner approves. Nothing is sent automatically and stock never changes.
 
 ## Setup (local, works offline)
 Requires Node 20+ and PostgreSQL 14+.

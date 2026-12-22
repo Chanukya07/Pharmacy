@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { submitSale } from "./actions";
 import { computeLine, formatINR, invoiceTotals } from "@/lib/gst";
-import { addToCart, lineUnits, type CartLine as Line } from "@/lib/cart";
+import { addToCart, lineUnits, swapProduct, type CartLine as Line } from "@/lib/cart";
 import { DRAFT_KEY, type BillDraft } from "@/lib/draft";
 import BarcodeInput from "./BarcodeInput";
 import type { DrugInfo } from "@/lib/drug/types";
@@ -120,7 +120,7 @@ export default function Pos() {
                 {l.alts.map((a) => (
                   <li key={a.id} className="flex items-center justify-between gap-2 px-3 py-1.5">
                     <span>{a.name} <span className="text-xs text-stone-500">{a.manufacturer} · {a.inStock} in stock · {formatINR(a.mrpPaise ?? 0)}</span></span>
-                    <button className="btn-ghost" onClick={() => { setLines((ls) => ls.map((x, k) => (k === i ? { p: a, packs: x.packs, loose: x.loose, disc: x.disc } : x))); }}>Use</button>
+                    <button className="btn-ghost" onClick={() => setLines((ls) => swapProduct(ls, i, a))}>Use</button>
                   </li>
                 ))}
               </ul>

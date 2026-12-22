@@ -16,3 +16,11 @@ export function addToCart(lines: CartLine[], p: DrugInfo, units: number): CartLi
   const next = { p, packs: String(s.packs), loose: String(s.loose), disc: i >= 0 ? lines[i].disc : "0" };
   return i >= 0 ? lines.map((l, k) => (k === i ? next : l)) : [...lines, next];
 }
+
+/** Replaces the product on a line, keeping its packs, loose units and discount. Merges if already in the cart. */
+export function swapProduct(lines: CartLine[], i: number, p: DrugInfo): CartLine[] {
+  const old = lines[i];
+  const at = lines.findIndex((l, k) => k !== i && l.p.id === p.id);
+  if (at < 0) return lines.map((l, k) => (k === i ? { p, packs: old.packs, loose: old.loose, disc: old.disc } : l));
+  return addToCart(lines, p, toBaseUnits(Number(old.packs || 0), Number(old.loose || 0), p.packSize)).filter((_, k) => k !== i);
+}

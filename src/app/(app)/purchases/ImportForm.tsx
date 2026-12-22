@@ -1,6 +1,7 @@
 "use client";
 import { useActionState } from "react";
-import { importPurchases, type PurchaseImportResult } from "./actions";
+import { importPurchases } from "./actions";
+import type { PurchaseImportResult } from "@/lib/purchaseImport";
 
 export default function ImportForm() {
   const [res, action, pending] = useActionState<PurchaseImportResult, FormData>(importPurchases, null);

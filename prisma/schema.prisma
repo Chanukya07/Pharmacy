@@ -152,6 +152,7 @@ model Doctor {
 model Sale {
   id            String   @id @default(cuid())
   invoiceNo     String   @unique
+  requestId     String?  @unique // set by the bill screen so a retried save is never billed twice
   date          DateTime @default(now())
   customerId    String?
   customer      Customer? @relation(fields: [customerId], references: [id])

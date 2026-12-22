@@ -62,8 +62,9 @@ export async function createSale(input: SaleInput) {
     }
     const totals = invoiceTotals(items.map((i) => i.calc));
 
-    const no = settings.nextInvoiceNo;
-    await tx.setting.update({ where: { id: 1 }, data: { nextInvoiceNo: { increment: 1 } } });
+    // Increment first and use the returned value: the row lock stops two bills taking the same number.
+    const counter = await tx.setting.update({ where: { id: 1 }, data: { nextInvoiceNo: { increment: 1 } } });
+    const no = counter.nextInvoiceNo - 1;
     const invoiceNo = `${settings.invoicePrefix}-${String(no).padStart(5, "0")}`;
 
     const sale = await tx.sale.create({

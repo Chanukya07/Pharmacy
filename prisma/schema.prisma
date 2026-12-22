@@ -35,6 +35,7 @@ model User {
   failedLogins Int      @default(0)
   lockedUntil  DateTime?
   sessionVersion Int    @default(0)
+  adjustments  StockAdjustment[]
   sales        Sale[]
   returns      SaleReturn[]
 }
@@ -54,6 +55,8 @@ model Setting {
   footerNote     String  @default("Goods once sold will not be taken back without a valid bill.")
   lowStockLevel  Int     @default(10)
   nearExpiryDays Int     @default(90)
+  upiId          String  @default("")
+  logo           String  @default("") // data URL (PNG or JPEG)
 }
 
 model Product {
@@ -121,6 +124,7 @@ model Batch {
   purchaseItems PurchaseItem[]
   saleItems     SaleItem[]
   returnItems   SupplierReturnItem[]
+  adjustments   StockAdjustment[]
   @@unique([productId, batchNo, expiry])
   @@index([productId, expiry])
 }
@@ -245,4 +249,18 @@ model SaleReturnItem {
   igstPaise    Int
   totalPaise   Int
   costPaise    Int
+}
+
+// Manual stock correction (breakage, counting error...). Keeps who changed what and why.
+model StockAdjustment {
+  id      String   @id @default(cuid())
+  batchId String
+  batch   Batch    @relation(fields: [batchId], references: [id])
+  userId  String
+  user    User     @relation(fields: [userId], references: [id])
+  date    DateTime @default(now())
+  oldQty  Int
+  newQty  Int
+  reason  String
+  @@index([date])
 }

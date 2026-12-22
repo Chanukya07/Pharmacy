@@ -27,13 +27,13 @@ export function computeLine(i: LineInput): LineResult {
   const grossPaise = rnd((i.qty * i.mrpPaise) / i.packSize);
   const discountPaise = rnd((grossPaise * i.discountPct) / 100);
   const totalPaise = grossPaise - discountPaise;
-  const taxablePaise = rnd((totalPaise * 100) / (100 + i.gstRate));
-  const tax = totalPaise - taxablePaise;
   if (i.interState) {
-    return { grossPaise, discountPaise, taxablePaise, cgstPaise: 0, sgstPaise: 0, igstPaise: tax, totalPaise };
+    const taxablePaise = rnd((totalPaise * 100) / (100 + i.gstRate));
+    return { grossPaise, discountPaise, taxablePaise, cgstPaise: 0, sgstPaise: 0, igstPaise: totalPaise - taxablePaise, totalPaise };
   }
-  const cgstPaise = Math.floor(tax / 2);
-  return { grossPaise, discountPaise, taxablePaise, cgstPaise, sgstPaise: tax - cgstPaise, igstPaise: 0, totalPaise };
+  // CGST and SGST are the same rate, so each is rounded once and used for both. Taxable takes the remainder.
+  const half = rnd((totalPaise * i.gstRate) / (2 * (100 + i.gstRate)));
+  return { grossPaise, discountPaise, taxablePaise: totalPaise - 2 * half, cgstPaise: half, sgstPaise: half, igstPaise: 0, totalPaise };
 }
 
 export type InvoiceTotals = {

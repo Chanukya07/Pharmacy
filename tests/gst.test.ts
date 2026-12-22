@@ -27,9 +27,18 @@ describe("computeLine", () => {
     expect(r.totalPaise).toBe(10080);
     expect(r.taxablePaise + r.cgstPaise + r.sgstPaise).toBe(10080);
   });
-  it("keeps odd tax paise on SGST so parts add up", () => {
-    const r = computeLine({ ...base, qty: 1, mrpPaise: 1005, packSize: 1, gstRate: 5 });
-    expect(r.taxablePaise + r.cgstPaise + r.sgstPaise + r.igstPaise).toBe(r.totalPaise);
+  it("keeps CGST equal to SGST and the parts adding up, for any amount and rate", () => {
+    for (const gstRate of [0, 5, 18, 40]) {
+      for (let mrpPaise = 1; mrpPaise <= 5000; mrpPaise++) {
+        const r = computeLine({ ...base, qty: 1, packSize: 1, mrpPaise, gstRate });
+        expect(r.cgstPaise).toBe(r.sgstPaise);
+        expect(r.taxablePaise + r.cgstPaise + r.sgstPaise).toBe(mrpPaise);
+      }
+    }
+  });
+  it("matches across a multi-line bill that used to differ by 2 paise", () => {
+    const t = invoiceTotals([12000, 3300].map((mrpPaise) => computeLine({ ...base, mrpPaise, gstRate: 5 })));
+    expect([t.cgstPaise, t.sgstPaise, t.subtotalPaise, t.totalPaise]).toEqual([365, 365, 14570, 15300]);
   });
   it("handles 0% GST", () => {
     const r = computeLine({ ...base, gstRate: 0 });

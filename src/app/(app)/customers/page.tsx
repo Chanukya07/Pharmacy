@@ -11,7 +11,8 @@ async function add(fd: FormData) {
 }
 
 export default async function Customers() {
-  const rows = await db.customer.findMany({ include: { sales: { select: { totalPaise: true } } }, orderBy: { name: "asc" }, take: 300 });
+  await requireUser();
+  const rows = await db.customer.findMany({ include: { sales: { select: { totalPaise: true, returns: { select: { refundPaise: true } } } } }, orderBy: { name: "asc" }, take: 300 });
   return (
     <div className="space-y-4">
       <h1 className="text-xl font-semibold">Customers</h1>
@@ -23,7 +24,7 @@ export default async function Customers() {
       </form>
       <div className="card overflow-x-auto p-0"><table className="w-full">
         <thead><tr><th className="th">Name</th><th className="th">Phone</th><th className="th">Bills</th><th className="th text-right">Total spent</th></tr></thead>
-        <tbody>{rows.map((c) => (<tr key={c.id} className="tr"><td className="td">{c.name}</td><td className="td">{c.phone}</td><td className="td">{c.sales.length}</td><td className="td text-right">{formatINR(c.sales.reduce((a, s) => a + s.totalPaise, 0))}</td></tr>))}</tbody>
+        <tbody>{rows.map((c) => (<tr key={c.id} className="tr"><td className="td">{c.name}</td><td className="td">{c.phone}</td><td className="td">{c.sales.length}</td><td className="td text-right">{formatINR(c.sales.reduce((a, s) => a + s.totalPaise - s.returns.reduce((b, r) => b + r.refundPaise, 0), 0))}</td></tr>))}</tbody>
       </table></div>
     </div>
   );

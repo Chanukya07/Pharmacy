@@ -10,6 +10,7 @@ async function add(fd: FormData) {
 }
 
 export default async function Doctors() {
+  await requireUser();
   const rows = await db.doctor.findMany({ include: { _count: { select: { sales: true } } }, orderBy: { name: "asc" }, take: 300 });
   return (
     <div className="space-y-4">

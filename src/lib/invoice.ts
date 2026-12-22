@@ -5,13 +5,14 @@ import { getSettings } from "./settings";
 export async function getInvoice(id: string) {
   const sale = await db.sale.findUnique({
     where: { id },
-    include: { customer: true, doctor: true, user: true, items: { include: { batch: { include: { product: true } } } } },
+    include: { customer: true, doctor: true, user: true, returns: { orderBy: { date: "asc" } }, items: { include: { returns: true, batch: { include: { product: true } } } } },
   });
   if (!sale) return null;
   const settings = await getSettings();
   const slabs = gstSummary(sale.items.map((i) => ({ ...i, grossPaise: i.lineMrpPaise })));
   const mrpTotal = sale.items.reduce((a, i) => a + i.lineMrpPaise, 0);
-  return { sale, settings, slabs, words: amountInWords(sale.totalPaise), savingsPaise: mrpTotal - sale.items.reduce((a, i) => a + i.totalPaise, 0) };
+  const cancelled = sale.items.every((i) => i.returns.reduce((a, r) => a + r.qty, 0) === i.qty);
+  return { sale, cancelled, settings, slabs, words: amountInWords(sale.totalPaise), savingsPaise: mrpTotal - sale.items.reduce((a, i) => a + i.totalPaise, 0) };
 }
 export type Invoice = NonNullable<Awaited<ReturnType<typeof getInvoice>>>;
 

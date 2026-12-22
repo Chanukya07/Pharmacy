@@ -2,7 +2,7 @@
 import { SignJWT, jwtVerify } from "jose";
 
 export const COOKIE = "pharmacy_session";
-export type SessionPayload = { uid: string; username: string; name: string; role: "OWNER" | "STAFF" };
+export type SessionPayload = { uid: string; username: string; name: string; role: "OWNER" | "STAFF"; ver: number };
 
 const key = () => {
   const s = process.env.SESSION_SECRET;

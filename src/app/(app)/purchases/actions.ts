@@ -5,13 +5,17 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { recordPurchase, type PurchaseLine } from "@/lib/purchase";
-import { parseExpiry, parseUpload, num, paise } from "@/lib/import";
+import { parseDate, parseExpiry, parseUpload, num, paise } from "@/lib/import";
+import { attempt, UserError, type FormState } from "@/lib/errors";
+import { istDay, startOfDay } from "@/lib/time";
 
-export async function saveSupplier(fd: FormData) {
+export async function saveSupplier(_: FormState, fd: FormData): Promise<FormState> {
   await requireUser();
-  const d = z.object({ name: z.string().min(1), gstin: z.string().default(""), phone: z.string().default(""), stateCode: z.string().default("36") }).parse(Object.fromEntries(fd));
-  await db.supplier.create({ data: d });
-  revalidatePath("/purchases/new");
+  return attempt(async () => {
+    const d = z.object({ name: z.string().min(1), gstin: z.string().default(""), phone: z.string().default(""), stateCode: z.string().default("36") }).parse(Object.fromEntries(fd));
+    await db.supplier.create({ data: d });
+    revalidatePath("/purchases/new");
+  });
 }
 
 const lineSchema = z.object({
@@ -19,16 +23,19 @@ const lineSchema = z.object({
   rate: z.number().min(0), qty: z.number().int().min(0), free: z.number().int().min(0),
 });
 
-export async function savePurchase(payload: { supplierId: string; invoiceNo: string; date: string; lines: unknown[] }) {
+export async function savePurchase(payload: { supplierId: string; invoiceNo: string; date: string; lines: unknown[] }): Promise<FormState> {
   await requireUser();
-  const lines: PurchaseLine[] = payload.lines.map((raw) => {
-    const l = lineSchema.parse(raw);
-    const expiry = parseExpiry(l.expiry);
-    if (!expiry) throw new Error(`Bad expiry "${l.expiry}" (use MM/YY)`);
-    return { productId: l.productId, batchNo: l.batchNo.trim(), expiry, mrpPaise: Math.round(l.mrp * 100), ratePaise: Math.round(l.rate * 100), qtyPacks: l.qty, freePacks: l.free };
+  const result = await attempt(async () => {
+    const lines: PurchaseLine[] = payload.lines.map((raw) => {
+      const l = lineSchema.parse(raw);
+      const expiry = parseExpiry(l.expiry);
+      if (!expiry) throw new UserError(`Bad expiry "${l.expiry}" (use MM/YY)`);
+      return { productId: l.productId, batchNo: l.batchNo.trim(), expiry, mrpPaise: Math.round(l.mrp * 100), ratePaise: Math.round(l.rate * 100), qtyPacks: l.qty, freePacks: l.free };
+    });
+    if (!payload.supplierId || !payload.invoiceNo.trim()) throw new UserError("Supplier and invoice number are required");
+    await recordPurchase({ supplierId: payload.supplierId, invoiceNo: payload.invoiceNo.trim(), date: startOfDay(payload.date || istDay()), lines });
   });
-  if (!payload.supplierId || !payload.invoiceNo.trim()) throw new Error("Supplier and invoice number are required");
-  await recordPurchase({ supplierId: payload.supplierId, invoiceNo: payload.invoiceNo.trim(), date: new Date(payload.date), lines });
+  if (result?.error) return result;
   revalidatePath("/purchases");
   redirect("/purchases");
 }
@@ -51,7 +58,7 @@ export async function importPurchases(_: PurchaseImportResult, fd: FormData): Pr
     if (!expiry) { errors.push(`${tag}: bad expiry "${r.expiry}"`); continue; }
     if (!r.batchno || !r.invoiceno || !r.supplier) { errors.push(`${tag}: invoiceNo, supplier and batchNo are required`); continue; }
     const key = `${r.supplier}|${r.invoiceno}`;
-    const g = groups.get(key) ?? { supplier: r.supplier, invoiceNo: r.invoiceno, date: r.date ? new Date(r.date) : new Date(), lines: [] };
+    const g = groups.get(key) ?? { supplier: r.supplier, invoiceNo: r.invoiceno, date: parseDate(r.date), lines: [] };
     g.lines.push({ productId: product.id, batchNo: r.batchno, expiry, mrpPaise: paise(r.mrp), ratePaise: paise(r.rate), qtyPacks: num(r.qty), freePacks: num(r.free) });
     groups.set(key, g);
   }

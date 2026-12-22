@@ -1,14 +1,17 @@
+import { requireUser } from "@/lib/auth";
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { getSettings } from "@/lib/settings";
 import { formatINR } from "@/lib/gst";
 import { isExpired, isNearExpiry, isLowStock, splitUnits, stockValuePaise } from "@/lib/stock";
 import { mmYY } from "@/lib/invoice";
+import ActionForm from "@/components/ActionForm";
 import { returnToSupplier } from "./actions";
 
 const views = [["all", "All"], ["low", "Low stock"], ["near", "Near expiry"], ["expired", "Expired"]] as const;
 
 export default async function Stock({ searchParams }: { searchParams: Promise<{ view?: string; q?: string }> }) {
+  await requireUser();
   const { view = "all", q = "" } = await searchParams;
   const s = await getSettings();
   const suppliers = await db.supplier.findMany({ orderBy: { name: "asc" } });
@@ -45,12 +48,12 @@ export default async function Stock({ searchParams }: { searchParams: Promise<{ 
                     <td className="td">{b.qty} units</td><td className="td">MRP {formatINR(b.mrpPaise)}</td>
                     <td className="td">
                       {(isExpired(b.expiry) || isNearExpiry(b.expiry, s.nearExpiryDays)) && suppliers.length > 0 && (
-                        <form action={returnToSupplier} className="flex gap-1">
+                        <ActionForm action={returnToSupplier} className="flex flex-wrap gap-1">
                           <input type="hidden" name="batchId" value={b.id} />
                           <select name="supplierId" className="input w-32 py-1">{suppliers.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
                           <input name="qty" type="number" min="1" max={b.qty} defaultValue={b.qty} className="input w-20 py-1" />
                           <button className="btn-ghost">Return</button>
-                        </form>)}
+                        </ActionForm>)}
                     </td>
                   </tr>))}
               </tbody></table>

@@ -1,10 +1,13 @@
+import { requireUser } from "@/lib/auth";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import InvoiceView from "@/components/InvoiceView";
+import ReturnForm from "./ReturnForm";
 import PrintButton from "@/components/PrintButton";
 import { getInvoice, whatsappLink } from "@/lib/invoice";
 
 export default async function SalePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ fmt?: string; dup?: string }> }) {
+  const user = await requireUser();
   const { id } = await params;
   const sp = await searchParams;
   const inv = await getInvoice(id);
@@ -20,6 +23,7 @@ export default async function SalePage({ params, searchParams }: { params: Promi
         <Link href="/billing" className="btn-ghost ml-auto">New bill</Link>
       </div>
       <InvoiceView inv={inv} fmt={fmt} duplicate={!!sp.dup} />
+      {user.role === "OWNER" && !inv.cancelled && <ReturnForm key={inv.sale.returns.length} inv={inv} />}
     </div>
   );
 }

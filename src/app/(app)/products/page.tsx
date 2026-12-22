@@ -1,3 +1,4 @@
+import { requireUser } from "@/lib/auth";
 import Link from "next/link";
 import { db } from "@/lib/db";
 import ProductForm from "./ProductForm";
@@ -5,6 +6,7 @@ import ImportForm from "./ImportForm";
 import { toggleProduct } from "./actions";
 
 export default async function Products({ searchParams }: { searchParams: Promise<{ q?: string; edit?: string }> }) {
+  await requireUser();
   const { q = "", edit } = await searchParams;
   const rows = await db.product.findMany({
     where: q ? { OR: [{ name: { contains: q, mode: "insensitive" } }, { salt: { contains: q, mode: "insensitive" } }, { brand: { contains: q, mode: "insensitive" } }] } : {},

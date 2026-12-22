@@ -1,4 +1,5 @@
 import { formatINR } from "@/lib/gst";
+import { fmtDateTime } from "@/lib/time";
 import { mmYY, type Invoice } from "@/lib/invoice";
 
 export default function InvoiceView({ inv, fmt, duplicate }: { inv: Invoice; fmt: string; duplicate?: boolean }) {
@@ -15,9 +16,10 @@ export default function InvoiceView({ inv, fmt, duplicate }: { inv: Invoice; fmt
         {s.address && <div>{s.address}</div>}
         <div>{[s.phone && `Ph: ${s.phone}`, s.gstin && `GSTIN: ${s.gstin}`, s.dlNo && `DL: ${s.dlNo}`].filter(Boolean).join(" · ")}</div>
         <div className="mt-1 font-semibold">TAX INVOICE{duplicate ? " (DUPLICATE COPY)" : ""}</div>
+        {inv.cancelled && <div className="font-bold">CANCELLED / FULLY RETURNED</div>}
       </div>
       <div className="my-2 flex justify-between border-y py-1">
-        <span>No: {sale.invoiceNo}</span><span>{sale.date.toLocaleString("en-IN")}</span>
+        <span>No: {sale.invoiceNo}</span><span>{fmtDateTime(sale.date)}</span>
       </div>
       {(sale.customer || sale.doctor) && (
         <div className="mb-2">
@@ -57,6 +59,7 @@ export default function InvoiceView({ inv, fmt, duplicate }: { inv: Invoice; fmt
         <div className="mt-1 flex justify-between border-t pt-1 text-base font-bold"><span>Grand total</span><span>{formatINR(sale.totalPaise)}</span></div>
       </div>
       <div className="mt-1">{inv.words}</div>
+      {sale.returns.map((r) => <div key={r.id} className="font-medium">Credit note {r.creditNo}: {formatINR(r.refundPaise)} refunded on {fmtDateTime(r.date)}</div>)}
       {inv.savingsPaise > 0 && <div>You saved {formatINR(inv.savingsPaise)} on MRP</div>}
       {!thermal && (
         <table className="mt-2 w-full border-collapse text-left"><thead><tr className="border-b"><th>GST %</th><th>Taxable</th><th>{sale.interState ? "IGST" : "CGST"}</th><th>{sale.interState ? "" : "SGST"}</th></tr></thead>

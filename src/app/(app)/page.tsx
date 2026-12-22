@@ -1,14 +1,18 @@
+import { requireUser } from "@/lib/auth";
 import Link from "next/link";
 import { db } from "@/lib/db";
+import { istDay, startOfDay } from "@/lib/time";
 import { getSettings } from "@/lib/settings";
 import { formatINR } from "@/lib/gst";
 import { isNearExpiry } from "@/lib/stock";
 
 export default async function Dashboard() {
+  await requireUser();
   const s = await getSettings();
-  const start = new Date(); start.setHours(0, 0, 0, 0);
-  const [today, batches, products] = await Promise.all([
+  const start = startOfDay(istDay());
+  const [today, refunds, batches, products] = await Promise.all([
     db.sale.aggregate({ where: { date: { gte: start } }, _sum: { totalPaise: true }, _count: true }),
+    db.saleReturn.aggregate({ where: { date: { gte: start } }, _sum: { refundPaise: true } }),
     db.batch.findMany({ where: { qty: { gt: 0 } }, include: { product: true } }),
     db.product.findMany({ where: { active: true }, include: { batches: true } }),
   ]);
@@ -19,7 +23,7 @@ export default async function Dashboard() {
     return q <= (p.reorderLevel > 0 ? p.reorderLevel : s.lowStockLevel);
   });
   const tiles = [
-    ["Today's sales", formatINR(today._sum.totalPaise ?? 0), "/sales"],
+    ["Today's sales", formatINR((today._sum.totalPaise ?? 0) - (refunds._sum.refundPaise ?? 0)), "/sales"],
     ["Bills today", String(today._count), "/sales"],
     ["Low stock", String(low.length), "/stock?view=low"],
     ["Near expiry", String(near.length), "/stock?view=near"],

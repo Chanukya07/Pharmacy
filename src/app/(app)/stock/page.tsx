@@ -29,6 +29,9 @@ export default async function Stock({ searchParams }: { searchParams: Promise<{ 
   const history = user.role === "OWNER"
     ? await db.stockAdjustment.findMany({ include: { user: true, batch: { include: { product: true } } }, orderBy: { date: "desc" }, take: 50 })
     : [];
+  const returns = user.role === "OWNER"
+    ? await db.supplierReturn.findMany({ include: { user: true, supplier: true, items: { include: { batch: { include: { product: true } } } } }, orderBy: { date: "desc" }, take: 50 })
+    : [];
   const value = rows.reduce((a, { p }) => a + p.batches.reduce((x, b) => x + stockValuePaise(b.qty, b.purchasePaise, p.packSize), 0), 0);
   return (
     <div className="space-y-4">
@@ -52,7 +55,7 @@ export default async function Stock({ searchParams }: { searchParams: Promise<{ 
                     <td className="td">{mmYY(b.expiry)} {isExpired(b.expiry) ? <span className="badge bg-red-100 text-red-800">Expired</span> : isNearExpiry(b.expiry, s.nearExpiryDays) && <span className="badge bg-amber-100 text-amber-800">Near expiry</span>}</td>
                     <td className="td">{b.qty} units</td><td className="td">MRP {formatINR(b.mrpPaise)}</td>
                     <td className="td">
-                      {(isExpired(b.expiry) || isNearExpiry(b.expiry, s.nearExpiryDays)) && suppliers.length > 0 && (
+                      {(isExpired(b.expiry) || isNearExpiry(b.expiry, s.nearExpiryDays)) && suppliers.length > 0 && user.role === "OWNER" && (
                         <ActionForm action={returnToSupplier} className="flex flex-wrap gap-1">
                           <input type="hidden" name="batchId" value={b.id} />
                           <select name="supplierId" className="input w-32 py-1">{suppliers.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
@@ -79,6 +82,19 @@ export default async function Stock({ searchParams }: { searchParams: Promise<{ 
         {!shown.length && <p className="text-sm" style={{ color: "var(--muted)" }}>Nothing to show.</p>}
       </div>
       <datalist id="adjust-reasons">{["Counting error", "Breakage / damage", "Missing", "Destroyed (expired)", "Found"].map((r) => <option key={r} value={r} />)}</datalist>
+      {returns.length > 0 && (
+        <div className="card overflow-x-auto p-0">
+          <div className="px-3 pt-3 text-sm font-medium">Recent supplier returns</div>
+          <table className="w-full">
+            <thead><tr>{["When", "Medicine", "Batch", "Units", "Supplier", "By"].map((h) => <th key={h} className="th">{h}</th>)}</tr></thead>
+            <tbody>{returns.flatMap((r) => r.items.map((i) => (
+              <tr key={i.id} className="tr">
+                <td className="td">{fmtDateTime(r.date)}</td><td className="td">{i.batch.product.name}</td><td className="td">{i.batch.batchNo}</td>
+                <td className="td">{i.qty}</td><td className="td">{r.supplier.name}</td><td className="td">{r.user?.name ?? "Not recorded"}</td>
+              </tr>)))}</tbody>
+          </table>
+        </div>
+      )}
       {history.length > 0 && (
         <div className="card overflow-x-auto p-0">
           <div className="px-3 pt-3 text-sm font-medium">Recent stock corrections</div>

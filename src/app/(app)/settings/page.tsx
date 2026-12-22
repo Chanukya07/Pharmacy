@@ -1,4 +1,6 @@
+import bcrypt from "bcryptjs";
 import { db } from "@/lib/db";
+import { DEFAULT_PASSWORDS } from "@/lib/passwords";
 import { requireOwner } from "@/lib/auth";
 import { getSettings } from "@/lib/settings";
 import ActionForm from "@/components/ActionForm";
@@ -7,6 +9,8 @@ import { addUser, resetPassword, saveStore, setUserActive } from "./actions";
 export default async function Settings() {
   await requireOwner();
   const [s, users] = await Promise.all([getSettings(), db.user.findMany({ orderBy: { username: "asc" } })]);
+  const weak = (await Promise.all(users.filter((u) => u.active).map(async (u) =>
+    (await Promise.all(DEFAULT_PASSWORDS.map((p) => bcrypt.compare(p, u.passwordHash)))).some(Boolean) ? u.username : null))).filter(Boolean);
   const t = (name: string, label: string, v: string | number) => <div><label className="label">{label}</label><input name={name} defaultValue={v} className="input" /></div>;
   return (
     <div className="space-y-5">
@@ -29,9 +33,10 @@ export default async function Settings() {
       </ActionForm>
       <div className="card space-y-3">
         <div className="text-sm font-medium">Users</div>
+        {weak.length > 0 && <p role="alert" className="text-sm text-red-600">{weak.join(", ")}: still using a published default password. Reset it below now.</p>}
         <ActionForm action={addUser} className="grid grid-cols-2 gap-3 md:grid-cols-5">
           <input name="username" placeholder="Username" className="input" required /><input name="name" placeholder="Full name" className="input" />
-          <input name="password" type="password" placeholder="Password (6+)" className="input" required />
+          <input name="password" type="password" placeholder="Password (8+)" className="input" required />
           <select name="role" className="input"><option value="STAFF">Staff</option><option value="OWNER">Owner</option></select><button className="btn">Add user</button>
         </ActionForm>
         <table className="w-full"><tbody>{users.map((u) => (

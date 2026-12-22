@@ -1,5 +1,5 @@
 import { cache } from "react";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import bcrypt from "bcryptjs";
 import { db } from "./db";
@@ -46,8 +46,10 @@ export async function login(username: string, password: string): Promise<string 
   }
   await db.user.update({ where: { id: u.id }, data: { failedLogins: 0, lockedUntil: null } });
   const token = await signSession({ uid: u.id, username: u.username, name: u.name, role: u.role, ver: u.sessionVersion });
+  // "Secure" only over https: a shop's other devices reach the app over plain http and would drop it.
+  const https = (await headers()).get("x-forwarded-proto")?.split(",")[0].trim() === "https";
   (await cookies()).set(COOKIE, token, {
-    httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: 60 * 60 * 12,
+    httpOnly: true, sameSite: "lax", secure: https, path: "/", maxAge: 60 * 60 * 12,
   });
   return null;
 }

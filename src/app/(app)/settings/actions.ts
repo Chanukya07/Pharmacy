@@ -3,6 +3,7 @@ import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { hashPassword, requireOwner } from "@/lib/auth";
 import { isUpiId, logoDataUrl } from "@/lib/branding";
+import { passwordProblem } from "@/lib/passwords";
 import { attempt, UserError, type FormState } from "@/lib/errors";
 
 const s = (fd: FormData, k: string) => String(fd.get(k) ?? "").trim();
@@ -29,7 +30,9 @@ export async function addUser(_: FormState, fd: FormData): Promise<FormState> {
   await requireOwner();
   return attempt(async () => {
     const username = s(fd, "username").toLowerCase(), password = s(fd, "password");
-    if (!username || password.length < 6) throw new UserError("Username and a password of 6+ characters are required");
+    if (!username) throw new UserError("Username is required");
+    const problem = passwordProblem(password);
+    if (problem) throw new UserError(problem);
     await db.user.create({ data: { username, name: s(fd, "name") || username, role: s(fd, "role") === "OWNER" ? "OWNER" : "STAFF", passwordHash: await hashPassword(password) } });
     revalidatePath("/settings");
   });
@@ -49,7 +52,8 @@ export async function resetPassword(_: FormState, fd: FormData): Promise<FormSta
   await requireOwner();
   return attempt(async () => {
     const password = s(fd, "password");
-    if (password.length < 6) throw new UserError("Password must be 6+ characters");
+    const problem = passwordProblem(password);
+    if (problem) throw new UserError(problem);
     await db.user.update({
       where: { id: s(fd, "id") },
       data: { passwordHash: await hashPassword(password), sessionVersion: { increment: 1 }, failedLogins: 0, lockedUntil: null },

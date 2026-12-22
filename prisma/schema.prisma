@@ -39,6 +39,7 @@ model User {
   sales        Sale[]
   returns      SaleReturn[]
   orders       PurchaseOrder[]
+  supplierReturns SupplierReturn[]
 }
 
 model Setting {
@@ -214,6 +215,8 @@ model SupplierReturn {
   supplier   Supplier @relation(fields: [supplierId], references: [id])
   date       DateTime @default(now())
   note       String   @default("")
+  userId     String?  // empty only for returns made before this was recorded
+  user       User?    @relation(fields: [userId], references: [id])
   items      SupplierReturnItem[]
 }
 

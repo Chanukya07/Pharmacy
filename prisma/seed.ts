@@ -1,5 +1,6 @@
 import { PrismaClient, Schedule } from "@prisma/client";
 import bcrypt from "bcryptjs";
+import { passwordProblem } from "../src/lib/passwords";
 
 const db = new PrismaClient();
 
@@ -62,19 +63,21 @@ const P: Row[] = [
 
 const inMonths = (m: number) => { const d = new Date(); d.setMonth(d.getMonth() + m); d.setDate(1); return d; };
 
+/** Creates a login that does not exist yet. There is no default password. */
+async function addUser(username: string, name: string, role: "OWNER" | "STAFF", variable: string) {
+  if (await db.user.findUnique({ where: { username } })) return;
+  const password = process.env[variable] ?? "";
+  const problem = passwordProblem(password);
+  if (problem) throw new Error(`Set ${variable} in .env: ${problem}`);
+  await db.user.create({ data: { username, name, role, passwordHash: await bcrypt.hash(password, 10) } });
+}
+
 async function main() {
   await db.setting.upsert({ where: { id: 1 }, update: {}, create: { id: 1, storeName: "Ravi Medical Stores" } });
 
   const username = (process.env.SEED_OWNER_USERNAME || "owner").toLowerCase();
-  const password = process.env.SEED_OWNER_PASSWORD || "change-me-now";
-  await db.user.upsert({
-    where: { username }, update: {},
-    create: { username, name: "Owner", role: "OWNER", passwordHash: await bcrypt.hash(password, 10) },
-  });
-  await db.user.upsert({
-    where: { username: "staff" }, update: {},
-    create: { username: "staff", name: "Counter Staff", role: "STAFF", passwordHash: await bcrypt.hash("staff123", 10) },
-  });
+  await addUser(username, "Owner", "OWNER", "SEED_OWNER_PASSWORD");
+  if (process.env.SEED_STAFF_PASSWORD) await addUser("staff", "Counter Staff", "STAFF", "SEED_STAFF_PASSWORD");
 
   const sup = (await db.supplier.findFirst({ where: { name: "Sample Distributors" } })) ??
     (await db.supplier.create({ data: { name: "Sample Distributors", gstin: "36AAAAA0000A1Z5", stateCode: "36", phone: "9000000000" } }));
@@ -100,7 +103,7 @@ async function main() {
     }
     i++;
   }
-  console.log(`Seeded ${P.length} products, owner "${username}", staff "staff".`);
+  console.log(`Seeded ${await db.product.count()} sample products.`);
 }
 
 main().finally(() => db.$disconnect());

@@ -5,7 +5,7 @@ services:
       POSTGRES_USER: pharmacy
       POSTGRES_PASSWORD: pharmacy
       POSTGRES_DB: pharmacy
-    ports: ["5432:5432"]
+    ports: ["127.0.0.1:5432:5432"] # this computer only
     volumes: ["pgdata:/var/lib/postgresql/data"]
 volumes:
   pgdata:

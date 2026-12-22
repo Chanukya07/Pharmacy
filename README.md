@@ -15,7 +15,7 @@ Billing and inventory for Indian medical stores. Next.js (App Router, TypeScript
 - Sales returns and bill cancellation with credit notes (owner only); stock goes back to the same batch
 - Customers, doctors, Schedule H/H1 register (patient and doctor required for scheduled drugs)
 - Reports: daily sales, profit by item and batch, GST summary and GSTR-1 style CSV, stock valuation
-- Owner and staff logins (owner-only: reports, settings, users)
+- Owner and staff logins (owner-only: reports, settings, users, stock corrections, supplier returns, changing a product's Schedule or GST)
 
 ## Barcode billing
 On the bill screen, scan a strip or box to add it; the batch is chosen first-expiry-first-out and shown under the scan box. An unknown code can be linked to a product on the spot. **Barcodes** lists and searches links. Anyone can link a new code; only the owner can unlink or reassign one.
@@ -37,22 +37,34 @@ The Reorder page lists medicines that will run out within the next N days (defau
 Requires Node 20+ and PostgreSQL 14+.
 
 ```bash
-cp .env.example .env              # edit SESSION_SECRET (32+ random chars) and the seed owner password
+cp .env.example .env              # set SESSION_SECRET (32+ random chars) and SEED_OWNER_PASSWORD
 docker compose up -d              # or use your own Postgres and set DATABASE_URL
 npm install
 npx prisma migrate deploy
-npm run db:seed                   # ~50 sample medicines, owner and staff users
+npm run db:seed                   # your owner login, plus ~50 sample medicines
 npm run build && npm start        # or: npm run dev
 ```
 
-Open http://localhost:3000. Seeded logins: owner (password from `SEED_OWNER_PASSWORD`) and `staff` / `staff123`. **Change both passwords in Settings → Users before real use.** Then fill in store name, GSTIN, state code and licence number in Settings.
+Open http://localhost:3000 and sign in as `owner` with your password. Add staff in Settings → Users, then fill in store name, GSTIN, state code and licence number.
+
+Other PCs and phones on the shop network use `http://<this-computer's-IP>:3000`. Plain http is not encrypted: keep the shop Wi-Fi private.
+
+**Upgrading an older install:** run `npm install && npx prisma migrate deploy && npm run build`, then `docker compose up -d` (closes the database to the network). Settings → Users warns if a published default password is still in use. Forgotten password: `npm run set-password -- owner`.
+
+## Backup and restore
+```bash
+npm run backup                                        # writes backups/pharmacy-<date>.dump, keeps 30
+npm run restore -- backups/<file>.dump --yes          # replaces all data: stop the app first
+```
+**Back up every day and copy the file off this computer.** To automate it, run `npm run backup` from the app folder with Windows Task Scheduler or cron. It uses `pg_dump` if installed, else the Docker database. The file holds patient data: keep it private.
 
 Because the database runs on your own machine, billing keeps working with no internet. Install the app from the browser menu ("Install app") for a desktop/phone shortcut. The service worker caches the app shell only; queuing bills while the server is unreachable is not implemented.
 
 ## Deploy to Vercel
 1. Create a hosted PostgreSQL database (Neon, Supabase, etc.) and copy its connection string.
-2. Import the repo in Vercel; set `DATABASE_URL`, `SESSION_SECRET`, and optionally the `SEED_*` variables.
-3. Run migrations once: `DATABASE_URL=... npx prisma migrate deploy`, then `npm run db:seed` if you want sample data.
+2. Import the repo in Vercel; set `DATABASE_URL` and `SESSION_SECRET`.
+3. Deploy. Production builds apply new migrations (`vercel-build`); previews do not. If your host pools connections and the migration fails, use its direct connection string.
+4. Create your login once: `DATABASE_URL=... SEED_OWNER_PASSWORD=... npm run db:seed` (this also adds the sample medicines).
 
 ## Tests
 ```bash

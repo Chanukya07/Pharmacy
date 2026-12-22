@@ -72,10 +72,10 @@ describe.skipIf(!url)("money, stock and import safety", async () => {
 
   it("leaves unlisted product fields alone on import", async () => {
     const p = await product({ schedule: "H1", salt: "alprazolam", gstRate: 18, hsn: "3003" });
-    const r = await importProductRows([{ name: p.name, reorderlevel: "7", schedule: "", salt: "" }]);
+    const r = await importProductRows([{ name: p.name, reorderlevel: "7", schedule: "", salt: "" }], "OWNER");
     expect(r).toMatchObject({ updated: 1, errors: [] });
     expect(await db.product.findUniqueOrThrow({ where: { id: p.id } })).toMatchObject({ schedule: "H1", salt: "alprazolam", gstRate: 18, hsn: "3003", reorderLevel: 7 });
-    const bad = await importProductRows([{ name: `${tag}-new`, packsize: "10x10" }, { name: `${tag}-new2` }]);
+    const bad = await importProductRows([{ name: `${tag}-new`, packsize: "10x10" }, { name: `${tag}-new2` }], "OWNER");
     expect(bad.errors).toHaveLength(1);
     expect((await db.product.findFirstOrThrow({ where: { name: `${tag}-new2` } })).gstRate).toBe(5);
   });
@@ -91,5 +91,33 @@ describe.skipIf(!url)("money, stock and import safety", async () => {
     expect(await importPurchaseRows([{ ...row, strength: "650 mg" }])).toMatchObject({ invoices: 1, errors: [] });
     expect((await db.batch.findFirstOrThrow({ where: { productId: strong.id } })).qty).toBe(30);
     expect(await db.batch.count({ where: { productId: weak.id } })).toBe(0);
+  });
+});
+
+describe.skipIf(!url)("staff limits", async () => {
+  if (!url) return;
+  const { db } = await import("@/lib/db");
+  const { importProductRows } = await import("@/lib/productImport");
+  const { returnStock } = await import("@/lib/supplierReturn");
+  const tag = `p${Date.now()}`;
+
+  it("stops staff changing a drug's schedule or GST", async () => {
+    const p = await db.product.create({ data: { name: tag, schedule: "H1" } });
+    for (const change of [{ schedule: "NONE" }, { gst: "18" }] as Record<string, string>[])
+      expect((await importProductRows([{ name: tag, ...change }], "STAFF")).errors.join()).toContain("Only the owner");
+    expect((await importProductRows([{ name: tag, reorderlevel: "3" }], "STAFF")).updated).toBe(1);
+    expect((await db.product.findUniqueOrThrow({ where: { id: p.id } })).schedule).toBe("H1");
+  });
+
+  it("lets only the owner return stock, and records who did", async () => {
+    const user = await db.user.create({ data: { username: tag, name: tag, passwordHash: "x", role: "OWNER" } });
+    const supplier = await db.supplier.create({ data: { name: tag } });
+    const product = await db.product.create({ data: { name: `${tag}-r` } });
+    const batch = await db.batch.create({ data: { productId: product.id, batchNo: "R", expiry: new Date("2099-01-31"), mrpPaise: 100, purchasePaise: 50, qty: 10 } });
+    const input = { batchId: batch.id, supplierId: supplier.id, qty: 4, note: "", userId: user.id };
+    await expect(returnStock({ ...input, role: "STAFF" })).rejects.toThrow("Only the owner");
+    await returnStock({ ...input, role: "OWNER" });
+    expect((await db.batch.findUniqueOrThrow({ where: { id: batch.id } })).qty).toBe(6);
+    expect((await db.supplierReturn.findFirstOrThrow({ where: { supplierId: supplier.id } })).userId).toBe(user.id);
   });
 });

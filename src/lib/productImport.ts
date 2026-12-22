@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { Role, Schedule } from "@prisma/client";
 import { db } from "./db";
 
 export const productSchema = z.object({
@@ -20,13 +21,23 @@ const COLUMNS: Record<string, string[]> = {
 };
 const NEW_PRODUCT = { brand: "", manufacturer: "", salt: "", strength: "", form: "Tablet", packSize: 10, packUnit: "strip", hsn: "3004", gstRate: 5, schedule: "NONE", reorderLevel: 0 };
 
+/**
+ * Schedule decides whether a prescription is demanded and GST decides the tax, so only the owner
+ * may change either on a product that exists. Returns the message to show, or null.
+ */
+export function lockedChange(role: Role, old: { schedule: Schedule; gstRate: number }, next: { schedule: Schedule; gstRate: number }) {
+  return role !== "OWNER" && (old.schedule !== next.schedule || old.gstRate !== next.gstRate)
+    ? "Only the owner can change Schedule or GST % on an existing product"
+    : null;
+}
+
 export type ImportResult = { created: number; updated: number; errors: string[] } | null;
 
 /**
  * Creates or updates products from parsed rows. An existing product only has the fields the file
  * actually fills in changed: a missing column or a blank cell never clears anything.
  */
-export async function importProductRows(rows: Record<string, string>[]): Promise<NonNullable<ImportResult>> {
+export async function importProductRows(rows: Record<string, string>[], role: Role): Promise<NonNullable<ImportResult>> {
   let created = 0, updated = 0;
   const errors: string[] = [];
   for (const [i, r] of rows.entries()) {
@@ -49,6 +60,8 @@ export async function importProductRows(rows: Record<string, string>[]): Promise
       const [old] = matches;
       const data = productSchema.parse({ ...(old ?? NEW_PRODUCT), ...given });
       if (old) {
+        const locked = lockedChange(role, old, data);
+        if (locked) { errors.push(`Row ${i + 2}: ${locked}`); continue; }
         const changes = Object.fromEntries(Object.keys(given).map((k) => [k, data[k as keyof typeof data]]));
         await db.product.update({ where: { id: old.id }, data: changes });
         updated++;

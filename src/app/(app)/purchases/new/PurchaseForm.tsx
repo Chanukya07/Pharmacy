@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { savePurchase } from "../actions";
+import { istDay } from "@/lib/time";
 import type { DrugInfo } from "@/lib/drug/types";
 
 type Line = { product?: DrugInfo; query: string; batchNo: string; expiry: string; mrp: string; rate: string; qty: string; free: string };
@@ -9,7 +10,7 @@ const blank = (): Line => ({ query: "", batchNo: "", expiry: "", mrp: "", rate: 
 export default function PurchaseForm({ suppliers }: { suppliers: { id: string; name: string }[] }) {
   const [supplierId, setSupplierId] = useState(suppliers[0]?.id ?? "");
   const [invoiceNo, setInvoiceNo] = useState("");
-  const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
+  const [date, setDate] = useState(() => istDay());
   const [lines, setLines] = useState<Line[]>([blank()]);
   const [hits, setHits] = useState<{ i: number; items: DrugInfo[] } | null>(null);
   const [err, setErr] = useState("");
@@ -24,15 +25,14 @@ export default function PurchaseForm({ suppliers }: { suppliers: { id: string; n
   }
   async function submit() {
     setErr(""); setBusy(true);
-    try {
-      const valid = lines.filter((l) => l.product);
-      await savePurchase({
-        supplierId, invoiceNo, date,
-        lines: valid.map((l) => ({ productId: l.product!.id, batchNo: l.batchNo, expiry: l.expiry, mrp: Number(l.mrp), rate: Number(l.rate), qty: Number(l.qty || 0), free: Number(l.free || 0) })),
-      });
-    } catch (e) {
-      if (e instanceof Error && !e.message.includes("NEXT_REDIRECT")) setErr(e.message);
-    } finally { setBusy(false); }
+    const valid = lines.filter((l) => l.product);
+    const res = await savePurchase({
+      supplierId, invoiceNo, date,
+      lines: valid.map((l) => ({ productId: l.product!.id, batchNo: l.batchNo, expiry: l.expiry, mrp: Number(l.mrp), rate: Number(l.rate), qty: Number(l.qty || 0), free: Number(l.free || 0) })),
+    });
+    // On success the action redirects; a result here means it failed.
+    if (res?.error) setErr(res.error);
+    setBusy(false);
   }
   return (
     <div className="space-y-3">

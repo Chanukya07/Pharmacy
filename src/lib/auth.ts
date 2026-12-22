@@ -1,12 +1,18 @@
+import { cache } from "react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import bcrypt from "bcryptjs";
 import { db } from "./db";
 import { COOKIE, signSession, verifySession, type SessionPayload } from "./session";
 
-export async function getSession(): Promise<SessionPayload | null> {
-  return verifySession((await cookies()).get(COOKIE)?.value);
-}
+/** The signed cookie alone is not trusted: the account must still be active and unchanged. */
+export const getSession = cache(async (): Promise<SessionPayload | null> => {
+  const s = await verifySession((await cookies()).get(COOKIE)?.value);
+  if (!s) return null;
+  const u = await db.user.findUnique({ where: { id: s.uid } });
+  if (!u || !u.active || u.sessionVersion !== s.ver) return null;
+  return { uid: u.id, username: u.username, name: u.name, role: u.role, ver: u.sessionVersion };
+});
 
 export async function requireUser(): Promise<SessionPayload> {
   const s = await getSession();
@@ -20,14 +26,30 @@ export async function requireOwner(): Promise<SessionPayload> {
   return s;
 }
 
-export async function login(username: string, password: string): Promise<boolean> {
+const MAX_FAILURES = 5;
+const LOCK_MINUTES = 15;
+
+/** Returns null on success, or the message to show. */
+export async function login(username: string, password: string): Promise<string | null> {
+  const wrong = "Wrong username or password";
+  const locked = `Too many wrong attempts. Try again in ${LOCK_MINUTES} minutes.`;
   const u = await db.user.findUnique({ where: { username: username.trim().toLowerCase() } });
-  if (!u || !u.active || !(await bcrypt.compare(password, u.passwordHash))) return false;
-  const token = await signSession({ uid: u.id, username: u.username, name: u.name, role: u.role });
+  if (!u || !u.active) return wrong;
+  if (u.lockedUntil && u.lockedUntil > new Date()) return locked;
+  // Count the attempt before checking the password, so parallel guesses cannot slip past the limit.
+  const { failedLogins } = await db.user.update({ where: { id: u.id }, data: { failedLogins: { increment: 1 } } });
+  if (failedLogins > MAX_FAILURES) return locked;
+  if (!(await bcrypt.compare(password, u.passwordHash))) {
+    if (failedLogins < MAX_FAILURES) return wrong;
+    await db.user.update({ where: { id: u.id }, data: { failedLogins: 0, lockedUntil: new Date(Date.now() + LOCK_MINUTES * 60000) } });
+    return locked;
+  }
+  await db.user.update({ where: { id: u.id }, data: { failedLogins: 0, lockedUntil: null } });
+  const token = await signSession({ uid: u.id, username: u.username, name: u.name, role: u.role, ver: u.sessionVersion });
   (await cookies()).set(COOKIE, token, {
     httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: 60 * 60 * 12,
   });
-  return true;
+  return null;
 }
 
 export async function logout() {

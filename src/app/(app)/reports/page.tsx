@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { requireOwner } from "@/lib/auth";
 import { formatINR, gstSummary } from "@/lib/gst";
+import { istDay } from "@/lib/time";
 import { dailySales, gstRows, profitByBatch, range, valuation } from "@/lib/reports";
 
 const tabs = [["daily", "Daily sales"], ["profit", "Profit"], ["gst", "GST summary"], ["valuation", "Stock valuation"]] as const;
@@ -9,14 +10,14 @@ export default async function Reports({ searchParams }: { searchParams: Promise<
   await requireOwner();
   const { r = "daily", from, to } = await searchParams;
   const { start, end } = range(from, to);
-  const f = start.toLocaleDateString("en-CA"), t = end.toLocaleDateString("en-CA");
+  const f = istDay(start), t = istDay(end);
   const th = (h: string[]) => <thead><tr>{h.map((x) => <th key={x} className="th">{x}</th>)}</tr></thead>;
   let body: React.ReactNode;
   if (r === "daily") {
     const rows = await dailySales(start, end);
-    body = <table className="w-full">{th(["Date", "Bills", "Cash", "UPI", "Card", "Credit", "Total"])}<tbody>
-      {rows.map((x) => <tr key={x.day} className="tr"><td className="td">{x.day}</td><td className="td">{x.bills}</td><td className="td">{formatINR(x.cash)}</td><td className="td">{formatINR(x.upi)}</td><td className="td">{formatINR(x.card)}</td><td className="td">{formatINR(x.credit)}</td><td className="td font-medium">{formatINR(x.totalPaise)}</td></tr>)}
-      <tr className="tr font-semibold"><td className="td">Total</td><td className="td">{rows.reduce((a, x) => a + x.bills, 0)}</td><td colSpan={4}></td><td className="td">{formatINR(rows.reduce((a, x) => a + x.totalPaise, 0))}</td></tr></tbody></table>;
+    body = <table className="w-full">{th(["Date", "Bills", "Cash", "UPI", "Card", "Credit", "Returns", "Net total"])}<tbody>
+      {rows.map((x) => <tr key={x.day} className="tr"><td className="td">{x.day}</td><td className="td">{x.bills}</td><td className="td">{formatINR(x.cash)}</td><td className="td">{formatINR(x.upi)}</td><td className="td">{formatINR(x.card)}</td><td className="td">{formatINR(x.credit)}</td><td className="td">{formatINR(x.returnsPaise)}</td><td className="td font-medium">{formatINR(x.totalPaise)}</td></tr>)}
+      <tr className="tr font-semibold"><td className="td">Total</td><td className="td">{rows.reduce((a, x) => a + x.bills, 0)}</td><td colSpan={4}></td><td className="td">{formatINR(rows.reduce((a, x) => a + x.returnsPaise, 0))}</td><td className="td">{formatINR(rows.reduce((a, x) => a + x.totalPaise, 0))}</td></tr></tbody></table>;
   } else if (r === "profit") {
     const rows = await profitByBatch(start, end);
     body = <table className="w-full">{th(["Item", "Batch", "Qty", "Sales (excl. GST)", "Cost", "Profit"])}<tbody>
@@ -24,7 +25,7 @@ export default async function Reports({ searchParams }: { searchParams: Promise<
       <tr className="tr font-semibold"><td className="td" colSpan={5}>Total profit</td><td className="td">{formatINR(rows.reduce((a, x) => a + x.profitPaise, 0))}</td></tr></tbody></table>;
   } else if (r === "gst") {
     const items = await gstRows(start, end);
-    const slabs = gstSummary(items.map((i) => ({ ...i, grossPaise: i.lineMrpPaise })));
+    const slabs = gstSummary(items.map((i) => ({ ...i, grossPaise: i.totalPaise, discountPaise: 0 })));
     body = (<div className="space-y-3"><a className="btn-ghost" href={`/api/reports/gstr1?from=${f}&to=${t}`}>Download GSTR-1 style CSV</a>
       <table className="w-full">{th(["Rate", "Taxable", "CGST", "SGST", "IGST", "Total tax"])}<tbody>
         {slabs.map((g) => <tr key={g.rate} className="tr"><td className="td">{g.rate}%</td><td className="td">{formatINR(g.taxablePaise)}</td><td className="td">{formatINR(g.cgstPaise)}</td><td className="td">{formatINR(g.sgstPaise)}</td><td className="td">{formatINR(g.igstPaise)}</td><td className="td font-medium">{formatINR(g.cgstPaise + g.sgstPaise + g.igstPaise)}</td></tr>)}</tbody></table>

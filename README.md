@@ -9,6 +9,7 @@ Billing and inventory for Indian medical stores. Next.js (App Router, TypeScript
 - GST invoice (HSN, CGST/SGST or IGST, round-off, amount in words): A4, A5, 80 mm, 58 mm print, PDF, WhatsApp share link
 - Same-composition alternatives that are in stock
 - Batch-wise stock, low-stock and near-expiry alerts, expiry returns to supplier
+- Sales returns and bill cancellation with credit notes (owner only); stock goes back to the same batch
 - Customers, doctors, Schedule H/H1 register (patient and doctor required for scheduled drugs)
 - Reports: daily sales, profit by item and batch, GST summary and GSTR-1 style CSV, stock valuation
 - Owner and staff logins (owner-only: reports, settings, users)
@@ -36,8 +37,10 @@ Because the database runs on your own machine, billing keeps working with no int
 
 ## Tests
 ```bash
-npm test        # GST and stock math (Vitest)
+npm test        # unit tests (GST, stock, returns, dates)
 npm run lint    # type check
+# database tests: point at an empty, disposable database
+DATABASE_URL=<test-db-url> npx prisma migrate deploy && TEST_DATABASE_URL=<test-db-url> npm test
 ```
 
 ## Drug data providers
@@ -50,6 +53,9 @@ All medicine lookups go through `DrugDataProvider` (`src/lib/drug/types.ts`).
 - Purchases: `invoiceNo, supplier, date, product, batchNo, expiry (MM/YY), mrp, rate, qty, free` (product names must exist)
 
 ## Notes
+- GST: since 22 September 2025 most medicines are taxed at 5% and listed life-saving drugs are nil. Product rates offered are 0, 5, 18 and 40%. Set nil-rated drugs yourself and confirm rates with your accountant.
+- All dates and reports use Indian time (IST), whatever the server's time zone.
+- Five wrong passwords lock that account for 15 minutes. An owner can unlock it by resetting the password.
 - Money is stored as integer paise; stock as base units (tablets, ml). MRP is GST-inclusive, so tax is carved out of the net amount.
 - Seed medicine names, manufacturers and prices are illustrative sample data, not a real catalogue.
 - GSTR-1 export is a helper for review, not a filing-ready return.

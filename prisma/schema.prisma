@@ -32,7 +32,11 @@ model User {
   role         Role     @default(STAFF)
   active       Boolean  @default(true)
   createdAt    DateTime @default(now())
+  failedLogins Int      @default(0)
+  lockedUntil  DateTime?
+  sessionVersion Int    @default(0)
   sales        Sale[]
+  returns      SaleReturn[]
 }
 
 model Setting {
@@ -63,7 +67,7 @@ model Product {
   packSize     Int      @default(10)  // base units per pack
   packUnit     String   @default("strip")
   hsn          String   @default("3004")
-  gstRate      Int      @default(12)
+  gstRate      Int      @default(5)
   schedule     Schedule @default(NONE)
   reorderLevel Int      @default(0)   // in base units
   active       Boolean  @default(true)
@@ -159,6 +163,7 @@ model Sale {
   totalPaise    Int
   items         SaleItem[]
   h1Entries     H1Entry[]
+  returns       SaleReturn[]
 }
 
 model SaleItem {
@@ -178,6 +183,7 @@ model SaleItem {
   igstPaise    Int
   totalPaise   Int
   costPaise    Int    // purchase cost of the qty, for profit reports
+  returns      SaleReturnItem[]
 }
 
 model H1Entry {
@@ -209,4 +215,34 @@ model SupplierReturnItem {
   batchId  String
   batch    Batch          @relation(fields: [batchId], references: [id])
   qty      Int
+}
+
+// Sales return / bill cancellation (credit note). Cancelling a bill returns everything left on it.
+model SaleReturn {
+  id          String   @id @default(cuid())
+  creditNo    String   @unique
+  saleId      String
+  sale        Sale     @relation(fields: [saleId], references: [id])
+  userId      String
+  user        User     @relation(fields: [userId], references: [id])
+  date        DateTime @default(now())
+  reason      String
+  refundPaise Int
+  items       SaleReturnItem[]
+  @@index([date])
+}
+
+model SaleReturnItem {
+  id           String     @id @default(cuid())
+  returnId     String
+  saleReturn   SaleReturn @relation(fields: [returnId], references: [id], onDelete: Cascade)
+  saleItemId   String
+  saleItem     SaleItem   @relation(fields: [saleItemId], references: [id])
+  qty          Int
+  taxablePaise Int
+  cgstPaise    Int
+  sgstPaise    Int
+  igstPaise    Int
+  totalPaise   Int
+  costPaise    Int
 }

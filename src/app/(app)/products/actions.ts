@@ -4,25 +4,28 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { parseUpload, num } from "@/lib/import";
+import { attempt, type FormState } from "@/lib/errors";
 
 const schema = z.object({
   name: z.string().min(1), brand: z.string().default(""), manufacturer: z.string().default(""),
   salt: z.string().default(""), strength: z.string().default(""), form: z.string().default("Tablet"),
   packSize: z.coerce.number().int().min(1), packUnit: z.string().default("strip"),
-  hsn: z.string().default("3004"), gstRate: z.coerce.number().int().refine((n) => [0, 5, 12, 18, 28].includes(n), "GST rate"),
+  hsn: z.string().default("3004"), gstRate: z.coerce.number().int().refine((n) => [0, 5, 18, 40].includes(n), "must be 0, 5, 18 or 40"),
   schedule: z.enum(["NONE", "H", "H1", "X"]), reorderLevel: z.coerce.number().int().min(0).default(0),
 });
 
 const norm = (s: string) => s.trim().toLowerCase();
 
-export async function saveProduct(fd: FormData) {
+export async function saveProduct(_: FormState, fd: FormData): Promise<FormState> {
   await requireUser();
-  const d = schema.parse(Object.fromEntries(fd));
-  const data = { ...d, salt: norm(d.salt), strength: norm(d.strength) };
-  const id = String(fd.get("id") ?? "");
-  if (id) await db.product.update({ where: { id }, data });
-  else await db.product.create({ data });
-  revalidatePath("/products");
+  return attempt(async () => {
+    const d = schema.parse(Object.fromEntries(fd));
+    const data = { ...d, salt: norm(d.salt), strength: norm(d.strength) };
+    const id = String(fd.get("id") ?? "");
+    if (id) await db.product.update({ where: { id }, data });
+    else await db.product.create({ data });
+    revalidatePath("/products");
+  });
 }
 
 export async function toggleProduct(id: string, active: boolean) {
@@ -45,7 +48,7 @@ export async function importProducts(_: ImportResult, fd: FormData): Promise<Imp
       const d = schema.parse({
         name: r.name, brand: r.brand ?? "", manufacturer: r.manufacturer ?? "", salt: r.salt ?? r.composition ?? "",
         strength: r.strength ?? "", form: r.form || "Tablet", packSize: num(r.packsize, 1) || 1, packUnit: r.packunit || "strip",
-        hsn: r.hsn || "3004", gstRate: num(r.gstrate ?? r.gst, 12), schedule: (r.schedule || "NONE").toUpperCase(),
+        hsn: r.hsn || "3004", gstRate: num(r.gstrate ?? r.gst, 5), schedule: (r.schedule || "NONE").toUpperCase(),
         reorderLevel: num(r.reorderlevel, 0),
       });
       const data = { ...d, salt: norm(d.salt), strength: norm(d.strength) };

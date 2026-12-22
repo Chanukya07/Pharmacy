@@ -34,7 +34,7 @@ describe("Indian time", () => {
     expect(istDay(financialYear(new Date("2026-03-31T10:00:00Z")).start)).toBe("2025-04-01");
   });
   it("reads DD/MM/YYYY in Indian order", () => {
-    expect(istDay(parseDate("05/03/2026"))).toBe("2026-03-05");
-    expect(istDay(parseDate("2026-03-05"))).toBe("2026-03-05");
+    expect(istDay(parseDate("05/03/2026")!)).toBe("2026-03-05");
+    expect(istDay(parseDate("2026-03-05")!)).toBe("2026-03-05");
   });
 });

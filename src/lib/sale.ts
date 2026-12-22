@@ -1,7 +1,8 @@
 import { db } from "./db";
 import { computeLine, invoiceTotals } from "./gst";
 import { allocateFEFO, stockValuePaise } from "./stock";
-import type { PayMode } from "@prisma/client";
+import { lockBatches, TX_OPTIONS } from "./lock";
+import type { PayMode, Prisma } from "@prisma/client";
 
 export type SaleLineInput = { productId: string; qty: number; discountPct: number; batchId?: string };
 export type SaleInput = {
@@ -10,22 +11,45 @@ export type SaleInput = {
   patientName?: string; doctorName?: string; doctorRegNo?: string;
   payMode: PayMode; interState: boolean;
   lines: SaleLineInput[];
+  requestId?: string; // the same id on a retry returns the bill already saved
+  expectedTotalPaise?: number; // the total the cashier was shown
 };
 
 export class SaleError extends Error {}
+export class PriceChangedError extends SaleError {}
+export class AlreadySavedError extends SaleError {
+  constructor(public saleId: string, message: string) { super(message); }
+}
+
+/** A repeated save of the same bill returns it. A changed bill under the same id is refused. */
+async function alreadySaved(tx: Prisma.TransactionClient, input: SaleInput) {
+  const sale = await tx.sale.findUnique({ where: { requestId: input.requestId }, include: { items: { include: { batch: true } } } });
+  if (!sale) return null;
+  const sum = (rows: { productId: string; qty: number }[]) =>
+    JSON.stringify([...rows.reduce((m, r) => m.set(r.productId, (m.get(r.productId) ?? 0) + r.qty), new Map<string, number>())].sort());
+  const same = sale.userId === input.userId && sum(input.lines) === sum(sale.items.map((i) => ({ productId: i.batch.productId, qty: i.qty })))
+    && (input.expectedTotalPaise === undefined || input.expectedTotalPaise === sale.totalPaise);
+  if (!same) throw new AlreadySavedError(sale.id, `An earlier save of this bill went through as ${sale.invoiceNo}. Check it before billing again.`);
+  return sale;
+}
 
 export async function createSale(input: SaleInput) {
   if (!input.lines.length) throw new SaleError("Add at least one item");
   return db.$transaction(async (tx) => {
     const settings = await tx.setting.upsert({ where: { id: 1 }, update: {}, create: { id: 1 } });
     const now = new Date();
+    await lockBatches(tx, input.lines.map((l) => l.productId));
+    if (input.requestId) {
+      const sale = await alreadySaved(tx, input);
+      if (sale) return sale;
+    }
 
     // Resolve lines to batch allocations.
     const resolved: { productId: string; batchId: string; qty: number; discountPct: number }[] = [];
     let needsRx = false;
     for (const l of input.lines) {
       if (!Number.isInteger(l.qty) || l.qty <= 0) throw new SaleError("Quantity must be a positive whole number");
-      const product = await tx.product.findUniqueOrThrow({ where: { id: l.productId }, include: { batches: true } });
+      const product = await tx.product.findUniqueOrThrow({ where: { id: l.productId }, include: { batches: { orderBy: [{ expiry: "asc" }, { id: "asc" }] } } });
       if (product.schedule !== "NONE") needsRx = true;
       const pool = l.batchId ? product.batches.filter((b) => b.id === l.batchId) : product.batches;
       try {
@@ -61,6 +85,8 @@ export async function createSale(input: SaleInput) {
       items.push({ batch, r, calc });
     }
     const totals = invoiceTotals(items.map((i) => i.calc));
+    if (input.expectedTotalPaise !== undefined && input.expectedTotalPaise !== totals.totalPaise)
+      throw new PriceChangedError("Prices or stock changed. Check the new total, then save again.");
 
     // Increment first and use the returned value: the row lock stops two bills taking the same number.
     const counter = await tx.setting.update({ where: { id: 1 }, data: { nextInvoiceNo: { increment: 1 } } });
@@ -69,7 +95,7 @@ export async function createSale(input: SaleInput) {
 
     const sale = await tx.sale.create({
       data: {
-        invoiceNo, userId: input.userId, customerId, doctorId, patientName: input.patientName?.trim() ?? "",
+        invoiceNo, requestId: input.requestId, userId: input.userId, customerId, doctorId, patientName: input.patientName?.trim() ?? "",
         interState: input.interState, payMode: input.payMode, ...totals,
         items: {
           create: items.map(({ batch, r, calc }) => ({
@@ -91,5 +117,5 @@ export async function createSale(input: SaleInput) {
       }
     }
     return sale;
-  });
+  }, TX_OPTIONS);
 }

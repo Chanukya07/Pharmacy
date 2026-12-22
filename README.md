@@ -76,7 +76,8 @@ All medicine lookups go through `DrugDataProvider` (`src/lib/drug/types.ts`).
 
 ## Import formats
 - Products: `name, brand, manufacturer, salt, strength, form, packSize, hsn, gstRate, schedule, reorderLevel`
-- Purchases: `invoiceNo, supplier, date, product, batchNo, expiry (MM/YY), mrp, rate, qty, free` (product names must exist)
+- Purchases: `invoiceNo, supplier, date (DD/MM/YYYY), product, batchNo, expiry (MM/YY), mrp, rate, qty, free` (product names must exist; add `strength` and `packSize` when two products share a name). An invoice with any bad row is not saved.
+- A product import only changes the fields the file fills in. A missing column or blank cell changes nothing.
 
 ## Notes
 - GST: since 22 September 2025 most medicines are taxed at 5% and listed life-saving drugs are nil. Product rates offered are 0, 5, 18 and 40%. Set nil-rated drugs yourself and confirm rates with your accountant.

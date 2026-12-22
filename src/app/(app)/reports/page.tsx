@@ -26,7 +26,8 @@ export default async function Reports({ searchParams }: { searchParams: Promise<
   } else if (r === "gst") {
     const items = await gstRows(start, end);
     const slabs = gstSummary(items.map((i) => ({ ...i, grossPaise: i.totalPaise, discountPaise: 0 })));
-    body = (<div className="space-y-3"><a className="btn-ghost" href={`/api/reports/gstr1?from=${f}&to=${t}`}>Download GSTR-1 style CSV</a>
+    body = (<div className="space-y-3"><div className="flex flex-wrap gap-2 p-3"><a className="btn-ghost" href={`/api/reports/gstr1?format=xlsx&from=${f}&to=${t}`}>GSTR-1 tables (Excel)</a>
+        <a className="btn-ghost" href={`/api/reports/gstr1?from=${f}&to=${t}`}>Line details (CSV)</a></div>
       <table className="w-full">{th(["Rate", "Taxable", "CGST", "SGST", "IGST", "Total tax"])}<tbody>
         {slabs.map((g) => <tr key={g.rate} className="tr"><td className="td">{g.rate}%</td><td className="td">{formatINR(g.taxablePaise)}</td><td className="td">{formatINR(g.cgstPaise)}</td><td className="td">{formatINR(g.sgstPaise)}</td><td className="td">{formatINR(g.igstPaise)}</td><td className="td font-medium">{formatINR(g.cgstPaise + g.sgstPaise + g.igstPaise)}</td></tr>)}</tbody></table>
       <p className="text-xs" style={{ color: "var(--muted)" }}>Review figures with your accountant before filing returns.</p></div>);

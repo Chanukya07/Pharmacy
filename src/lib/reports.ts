@@ -1,17 +1,19 @@
 import { db } from "./db";
 import { stockValuePaise } from "./stock";
+import { toCsv } from "./reorder";
 import { endOfDay, fmtDate, istDay, startOfDay } from "./time";
 
-/** Date range in Indian time; defaults to the current month. */
+/** Date range in Indian time; defaults to the current month. A date that makes no sense is ignored. */
 export const range = (from?: string, to?: string) => {
   const today = istDay();
-  return { start: startOfDay(from || today.slice(0, 8) + "01"), end: endOfDay(to || today) };
+  const ok = (d?: string) => (d && /^\d{4}-\d{2}-\d{2}$/.test(d) && !isNaN(+startOfDay(d)) ? d : undefined);
+  return { start: startOfDay(ok(from) || today.slice(0, 8) + "01"), end: endOfDay(ok(to) || today) };
 };
 
 const returnsIn = (start: Date, end: Date) =>
   db.saleReturn.findMany({
     where: { date: { gte: start, lte: end } },
-    include: { sale: true, items: { include: { saleItem: { include: { batch: { include: { product: true } } } } } } },
+    include: { sale: true, items: { include: { saleItem: true } } },
     orderBy: { date: "asc" },
   });
 
@@ -40,38 +42,43 @@ export async function dailySales(start: Date, end: Date) {
 /** Profit = taxable value − purchase cost (both exclude GST), net of returns. */
 export async function profitByBatch(start: Date, end: Date) {
   const [items, returns] = await Promise.all([
-    db.saleItem.findMany({ where: { sale: { date: { gte: start, lte: end } } }, include: { batch: { include: { product: true } } } }),
+    db.saleItem.findMany({ where: { sale: { date: { gte: start, lte: end } } }, include: { batch: true } }),
     returnsIn(start, end),
   ]);
   const m = new Map<string, { product: string; batchNo: string; qty: number; taxablePaise: number; costPaise: number }>();
-  const add = (batch: (typeof items)[number]["batch"], batchId: string, qty: number, taxable: number, cost: number) => {
-    const r = m.get(batchId) ?? { product: batch.product.name, batchNo: batch.batchNo, qty: 0, taxablePaise: 0, costPaise: 0 };
+  const batchNos = new Map((await db.batch.findMany({ where: { id: { in: returns.flatMap((x) => x.items.map((i) => i.saleItem.batchId)) } } })).map((b) => [b.id, b.batchNo]));
+  const add = (product: string, batchNo: string, batchId: string, qty: number, taxable: number, cost: number) => {
+    const r = m.get(batchId) ?? { product, batchNo, qty: 0, taxablePaise: 0, costPaise: 0 };
     r.qty += qty; r.taxablePaise += taxable; r.costPaise += cost;
     m.set(batchId, r);
   };
-  for (const i of items) add(i.batch, i.batchId, i.qty, i.taxablePaise, i.costPaise);
-  for (const x of returns) for (const i of x.items) add(i.saleItem.batch, i.saleItem.batchId, -i.qty, -i.taxablePaise, -i.costPaise);
+  for (const i of items) add(i.productName, i.batch.batchNo, i.batchId, i.qty, i.taxablePaise, i.costPaise);
+  for (const x of returns) for (const i of x.items) add(i.saleItem.productName, batchNos.get(i.saleItem.batchId) ?? "", i.saleItem.batchId, -i.qty, -i.taxablePaise, -i.costPaise);
   return [...m.values()].map((r) => ({ ...r, profitPaise: r.taxablePaise - r.costPaise })).sort((a, b) => b.profitPaise - a.profitPaise);
 }
 
-/** One row per bill line, plus negative rows for credit notes. */
+/** One row per bill line, plus negative rows for credit notes. Product details are as they were when sold. */
 export async function gstRows(start: Date, end: Date) {
   const [items, returns] = await Promise.all([
-    db.saleItem.findMany({ where: { sale: { date: { gte: start, lte: end } } }, include: { sale: true, batch: { include: { product: true } } }, orderBy: { sale: { date: "asc" } } }),
+    db.saleItem.findMany({ where: { sale: { date: { gte: start, lte: end } } }, include: { sale: true }, orderBy: { sale: { date: "asc" } } }),
     returnsIn(start, end),
   ]);
+  const about = (sale: (typeof items)[number]["sale"]) => ({
+    interState: sale.interState, gstin: sale.customerGstin, placeOfSupply: sale.placeOfSupply || (sale.interState ? "" : "Home state"), invoiceTotalPaise: sale.totalPaise,
+  });
   const sold = items.map((i) => ({
-    docType: "Invoice", docNo: i.sale.invoiceNo, date: i.sale.date, original: "", interState: i.sale.interState,
-    hsn: i.batch.product.hsn, name: i.batch.product.name, qty: i.qty, gstRate: i.gstRate,
+    docType: "Invoice", docNo: i.sale.invoiceNo, date: i.sale.date, day: fmtDate(i.sale.date), original: "", ...about(i.sale),
+    hsn: i.hsn, name: i.productName, qty: i.qty, gstRate: i.gstRate,
     taxablePaise: i.taxablePaise, igstPaise: i.igstPaise, cgstPaise: i.cgstPaise, sgstPaise: i.sgstPaise, totalPaise: i.totalPaise,
   }));
   const credited = returns.flatMap((r) => r.items.map((i) => ({
-    docType: "Credit Note", docNo: r.creditNo, date: r.date, original: r.sale.invoiceNo, interState: r.sale.interState,
-    hsn: i.saleItem.batch.product.hsn, name: i.saleItem.batch.product.name, qty: -i.qty, gstRate: i.saleItem.gstRate,
+    docType: "Credit Note", docNo: r.creditNo, date: r.date, day: fmtDate(r.date), original: r.sale.invoiceNo, ...about(r.sale),
+    hsn: i.saleItem.hsn, name: i.saleItem.productName, qty: -i.qty, gstRate: i.saleItem.gstRate,
     taxablePaise: -i.taxablePaise, igstPaise: -i.igstPaise, cgstPaise: -i.cgstPaise, sgstPaise: -i.sgstPaise, totalPaise: -i.totalPaise,
   })));
   return [...sold, ...credited];
 }
+export type GstRow = Awaited<ReturnType<typeof gstRows>>[number];
 
 export async function valuation() {
   const batches = await db.batch.findMany({ where: { qty: { gt: 0 } }, include: { product: true } });
@@ -83,14 +90,11 @@ export async function valuation() {
   return { rows, costPaise: rows.reduce((a, r) => a + r.costPaise, 0), mrpPaise: rows.reduce((a, r) => a + r.mrpPaise, 0) };
 }
 
-const q = (v: string | number) => `"${String(v).replace(/"/g, '""')}"`;
-/** GSTR-1 style (B2C, line level with rate-wise values). Review before filing. */
-export function gstr1Csv(rows: Awaited<ReturnType<typeof gstRows>>) {
-  const head = ["Document Type", "Document No", "Date", "Original Invoice", "Supply Type", "HSN", "Description", "Qty", "Rate %", "Taxable Value", "IGST", "CGST", "SGST", "Line Value"];
-  const money = (p: number) => (p / 100).toFixed(2);
-  const lines = rows.map((r) => [
-    r.docType, r.docNo, fmtDate(r.date), r.original, r.interState ? "Inter-State" : "Intra-State", r.hsn, r.name, r.qty, r.gstRate,
-    money(r.taxablePaise), money(r.igstPaise), money(r.cgstPaise), money(r.sgstPaise), money(r.totalPaise),
-  ].map(q).join(","));
-  return [head.map(q).join(","), ...lines].join("\n");
+/** One row per bill line with its rate-wise values. Text that a spreadsheet could run as a formula is defused. */
+export function gstr1Csv(rows: GstRow[]) {
+  const head = ["Document Type", "Document No", "Date", "Original Invoice", "Supply Type", "GSTIN", "Place of supply", "HSN", "Description", "Qty", "Rate %", "Taxable Value", "IGST", "CGST", "SGST", "Line Value"];
+  return toCsv([head, ...rows.map((r) => [
+    r.docType, r.docNo, r.day, r.original, r.interState ? "Inter-State" : "Intra-State", r.gstin, r.placeOfSupply, r.hsn, r.name, r.qty, r.gstRate,
+    r.taxablePaise / 100, r.igstPaise / 100, r.cgstPaise / 100, r.sgstPaise / 100, r.totalPaise / 100,
+  ])]);
 }

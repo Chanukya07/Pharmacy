@@ -7,7 +7,7 @@ import { getSettings } from "./settings";
 export async function getInvoice(id: string) {
   const sale = await db.sale.findUnique({
     where: { id },
-    include: { customer: true, doctor: true, user: true, returns: { orderBy: { date: "asc" } }, items: { include: { returns: true, batch: { include: { product: true } } } } },
+    include: { customer: true, doctor: true, user: true, returns: { orderBy: { date: "asc" } }, items: { include: { returns: true, batch: true } } },
   });
   if (!sale) return null;
   const settings = await getSettings();
@@ -19,7 +19,7 @@ export async function getInvoice(id: string) {
   const upiQr = settings.upiId && !cancelled && due > 0 && (sale.payMode === "UPI" || sale.payMode === "CREDIT")
     ? await QRCode.toDataURL(upiLink({ upiId: settings.upiId, payee: settings.storeName, amountPaise: due, note: sale.invoiceNo }), { margin: 1, width: 240 })
     : "";
-  const scheduled = sale.items.some((i) => i.batch.product.schedule !== "NONE");
+  const scheduled = sale.items.some((i) => i.schedule !== "NONE");
   return { sale, cancelled, upiQr, due, scheduled, settings, slabs, words: amountInWords(sale.totalPaise), savingsPaise: mrpTotal - sale.items.reduce((a, i) => a + i.totalPaise, 0) };
 }
 export type Invoice = NonNullable<Awaited<ReturnType<typeof getInvoice>>>;

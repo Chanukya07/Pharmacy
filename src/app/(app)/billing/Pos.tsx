@@ -18,7 +18,7 @@ export default function Pos({ userId }: { userId: string }) {
   const [q, setQ] = useState("");
   const [hits, setHits] = useState<DrugInfo[]>([]);
   const [lines, setLines] = useState<Line[]>([]);
-  const [cust, setCust] = useState({ name: "", phone: "", patient: "", doctor: "", reg: "" });
+  const [cust, setCust] = useState({ name: "", phone: "", patient: "", doctor: "", reg: "", address: "", gstin: "", state: "" });
   const [payMode, setPayMode] = useState<"CASH" | "UPI" | "CARD" | "CREDIT">("CASH");
   const [inter, setInter] = useState(false);
   const [err, setErr] = useState("");
@@ -54,6 +54,7 @@ export default function Pos({ userId }: { userId: string }) {
   }, [q]);
 
   const rx = lines.some((l) => l.p.schedule !== "NONE");
+  const h1 = lines.some((l) => l.p.schedule === "H1" || l.p.schedule === "X");
 
   const quotes = useMemo(() => lines.map((l) => quoteLine(l, inter)), [lines, inter]);
   const totals = invoiceTotals(quotes.flatMap((x) => x.parts ?? []));
@@ -81,7 +82,8 @@ export default function Pos({ userId }: { userId: string }) {
     sessionStorage.setItem(PENDING_KEY, JSON.stringify({ userId, requestId: requestId.current, lines, cust, payMode, inter }));
     try {
       const res = await submitSale({
-        customerName: cust.name, customerPhone: cust.phone, patientName: cust.patient || cust.name, doctorName: cust.doctor, doctorRegNo: cust.reg,
+        customerName: cust.name, customerPhone: cust.phone, patientName: cust.patient || cust.name, doctorName: cust.doctor, doctorRegNo: cust.reg, doctorAddress: cust.address,
+        customerGstin: cust.gstin, customerState: cust.state,
         payMode, interState: inter, requestId: requestId.current, expectedTotalPaise: totals.totalPaise,
         lines: lines.map((l) => ({ productId: l.p.id, qty: lineUnits(l), discountPct: Number(l.disc || 0) })),
       });
@@ -170,6 +172,7 @@ export default function Pos({ userId }: { userId: string }) {
             <input className="input" placeholder="Patient name (if different)" value={cust.patient} onChange={(e) => setCust({ ...cust, patient: e.target.value })} />
             <input className="input" placeholder="Doctor name" value={cust.doctor} onChange={(e) => setCust({ ...cust, doctor: e.target.value })} />
             <input className="input" placeholder="Doctor reg. no." value={cust.reg} onChange={(e) => setCust({ ...cust, reg: e.target.value })} />
+            {h1 && <input className="input" aria-label="Doctor address" placeholder="Doctor address (needed for H1/X)" value={cust.address} onChange={(e) => setCust({ ...cust, address: e.target.value })} />}
           </>)}
         </div>
         <div className="card space-y-2">
@@ -179,6 +182,8 @@ export default function Pos({ userId }: { userId: string }) {
             ))}
           </div>
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={inter} onChange={(e) => setInter(e.target.checked)} /> Inter-state sale (IGST)</label>
+          {inter && <input className="input" aria-label="Customer state code" placeholder="Customer state code (e.g. 29)" inputMode="numeric" value={cust.state} onChange={(e) => setCust({ ...cust, state: e.target.value })} />}
+          <input className="input" aria-label="Customer GSTIN" placeholder="Customer GSTIN (business buyers only)" value={cust.gstin} onChange={(e) => setCust({ ...cust, gstin: e.target.value })} />
           <dl className="space-y-1 text-sm">
             <div className="flex justify-between"><dt>Taxable</dt><dd>{formatINR(totals.subtotalPaise)}</dd></div>
             {inter ? <div className="flex justify-between"><dt>IGST</dt><dd>{formatINR(totals.igstPaise)}</dd></div> : (<>

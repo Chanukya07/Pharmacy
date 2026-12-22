@@ -11,5 +11,5 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   if (!inv) return new Response("Not found", { status: 404 });
   const size = new URL(req.url).searchParams.get("fmt") === "A5" ? "A5" : "A4";
   const buf = await renderToBuffer(<InvoicePdf inv={inv} size={size} />);
-  return new Response(new Uint8Array(buf), { headers: { "Content-Type": "application/pdf", "Content-Disposition": `inline; filename="${inv.sale.invoiceNo}.pdf"` } });
+  return new Response(new Uint8Array(buf), { headers: { "Content-Type": "application/pdf", "Cache-Control": "private, no-store", "Content-Disposition": `inline; filename="${inv.sale.invoiceNo}.pdf"` } });
 }

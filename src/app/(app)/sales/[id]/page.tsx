@@ -17,7 +17,7 @@ export default async function SalePage({ params, searchParams }: { params: Promi
     <div className="space-y-3">
       <div className="no-print flex flex-wrap items-center gap-2">
         <PrintButton />
-        <a className="btn-ghost" href={`/api/invoices/${id}/pdf?fmt=${fmt}`}>Download PDF</a>
+        <a className="btn-ghost" href={`/api/invoices/${id}/pdf?fmt=${fmt}`}>{fmt === "80mm" || fmt === "58mm" ? "Download A4 PDF" : "Download PDF"}</a>
         <a className="btn-ghost" target="_blank" href={whatsappLink(inv)}>WhatsApp</a>
         {["A4", "A5", "80mm", "58mm"].map((f) => (<Link key={f} href={`/sales/${id}?fmt=${f}${sp.dup ? "&dup=1" : ""}`} className={f === fmt ? "btn" : "btn-ghost"}>{f}</Link>))}
         <Link href="/billing" className="btn-ghost ml-auto">New bill</Link>

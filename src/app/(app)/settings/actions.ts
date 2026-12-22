@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { hashPassword, requireOwner } from "@/lib/auth";
 import { isUpiId, logoDataUrl } from "@/lib/branding";
 import { passwordProblem } from "@/lib/passwords";
+import { isGstin } from "@/lib/gstin";
 import { attempt, UserError, type FormState } from "@/lib/errors";
 
 const s = (fd: FormData, k: string) => String(fd.get(k) ?? "").trim();
@@ -16,6 +17,10 @@ export async function saveStore(_: FormState, fd: FormData): Promise<FormState> 
       dlNo: s(fd, "dlNo"), pharmacist: s(fd, "pharmacist"), invoicePrefix: s(fd, "invoicePrefix") || "INV", printFormat: s(fd, "printFormat"),
       footerNote: s(fd, "footerNote"), lowStockLevel: Number(fd.get("lowStockLevel")) || 10, nearExpiryDays: Number(fd.get("nearExpiryDays")) || 90,
     };
+    data.gstin = data.gstin.toUpperCase();
+    if (data.gstin && !isGstin(data.gstin)) throw new UserError("GSTIN should be 15 characters, like 36ABCDE1234F1Z5");
+    // Invoice and credit note numbers must stay within GST's 16 characters.
+    if (!/^[A-Za-z0-9/-]{1,5}$/.test(data.invoicePrefix)) throw new UserError("Invoice prefix: up to 5 letters, numbers, / or -");
     const upiId = s(fd, "upiId");
     if (upiId && !isUpiId(upiId)) throw new UserError("UPI ID should look like name@bank");
     const file = fd.get("logo") as File | null;

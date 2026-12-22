@@ -6,15 +6,15 @@ Billing and inventory for Indian medical stores. Next.js (App Router, TypeScript
 - Product master (salt, strength, pack size, HSN, GST, Schedule H/H1/X) with CSV/Excel import
 - Purchases with batch, expiry, MRP, rate, free quantity (manual or CSV/Excel import)
 - POS billing: search by name or salt, FEFO batch selection, discounts, strips or loose units
-- GST invoice (HSN, CGST/SGST or IGST, round-off, amount in words): A4, A5, 80 mm, 58 mm print, PDF, WhatsApp share link
+- GST invoice (HSN, CGST/SGST or IGST, place of supply, buyer GSTIN, round-off, amount in words): A4, A5, 80 mm, 58 mm print, PDF (A4/A5), WhatsApp share link. Old bills keep the product details as sold.
 - Same-composition alternatives that are in stock
 - Owner-only stock correction with reason and history
 - Optional store logo and UPI payment QR (UPI and credit bills) on invoices
 - Batch-wise stock, low-stock and near-expiry alerts, expiry returns to supplier
 - Smart reordering with purchase order drafts per distributor (see below)
 - Sales returns and bill cancellation with credit notes (owner only); stock goes back to the same batch
-- Customers, doctors, Schedule H/H1 register (patient and doctor required for scheduled drugs)
-- Reports: daily sales, profit by item and batch, GST summary and GSTR-1 style CSV, stock valuation
+- Customers, doctors, Schedule H/H1 register (patient and doctor required for scheduled drugs; doctor address for H1/X), printable for any date range
+- Reports: daily sales, profit by item and batch, GST summary, GSTR-1 tables (Excel: b2b, b2cl, b2cs, cdnr, hsn, nil, docs) and line CSV, stock valuation
 - Owner and staff logins (owner-only: reports, settings, users, stock corrections, supplier returns, changing a product's Schedule or GST)
 
 ## Barcode billing
@@ -97,5 +97,5 @@ All medicine lookups go through `DrugDataProvider` (`src/lib/drug/types.ts`).
 - Five wrong passwords lock that account for 15 minutes. An owner can unlock it by resetting the password.
 - Money is stored as integer paise; stock as base units (tablets, ml). MRP is GST-inclusive, so tax is carved out of the net amount.
 - Seed medicine names, manufacturers and prices are illustrative sample data, not a real catalogue.
-- GSTR-1 export is a helper for review, not a filing-ready return.
+- GSTR-1 export is a working sheet for your accountant, not a file the GST portal accepts directly. Receipt printing is checked in Chromium, not on a physical printer.
 - The bill screen's running total uses the earliest batch's MRP; the saved invoice prices each batch at its own MRP.

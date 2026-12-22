@@ -5,7 +5,8 @@ import { AlreadySavedError, createSale, PriceChangedError, SaleError } from "@/l
 
 const schema = z.object({
   customerName: z.string().optional(), customerPhone: z.string().optional(), patientName: z.string().optional(),
-  doctorName: z.string().optional(), doctorRegNo: z.string().optional(),
+  doctorName: z.string().optional(), doctorRegNo: z.string().optional(), doctorAddress: z.string().optional(),
+  customerGstin: z.string().optional(), customerState: z.string().optional(),
   payMode: z.enum(["CASH", "UPI", "CARD", "CREDIT"]), interState: z.boolean(),
   lines: z.array(z.object({ productId: z.string(), qty: z.number().int().positive(), discountPct: z.number().min(0).max(100), batchId: z.string().optional() })),
   requestId: z.string().min(16).max(64), expectedTotalPaise: z.number().int(),

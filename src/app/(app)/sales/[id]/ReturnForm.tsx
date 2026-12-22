@@ -11,7 +11,7 @@ export default function ReturnForm({ inv }: { inv: Invoice }) {
           const left = i.qty - i.returns.reduce((a, r) => a + r.qty, 0);
           return (
             <label key={i.id} className="flex items-center justify-between gap-2 text-sm">
-              <span>{i.batch.product.name} · batch {i.batch.batchNo} · {left} of {i.qty} units can be returned</span>
+              <span>{i.productName} · batch {i.batch.batchNo} · {left} of {i.qty} units can be returned</span>
               <input name={`qty:${i.id}`} type="number" min="0" max={left} defaultValue="0" disabled={!left} className="input w-24" />
             </label>
           );

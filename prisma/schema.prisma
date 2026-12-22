@@ -147,6 +147,7 @@ model Doctor {
   name    String
   regNo   String @default("")
   phone   String @default("")
+  address String @default("")
   sales   Sale[]
 }
 
@@ -163,6 +164,8 @@ model Sale {
   userId        String
   user          User     @relation(fields: [userId], references: [id])
   interState    Boolean  @default(false)
+  customerGstin String   @default("") // set for a registered (B2B) buyer
+  placeOfSupply String   @default("") // state code
   payMode       PayMode  @default(CASH)
   subtotalPaise Int      // sum of taxable
   discountPaise Int
@@ -193,6 +196,12 @@ model SaleItem {
   igstPaise    Int
   totalPaise   Int
   costPaise    Int    // purchase cost of the qty, for profit reports
+  // Copied at the time of sale so editing a product never changes an old bill.
+  productName  String   @default("")
+  hsn          String   @default("")
+  packSize     Int      @default(1)
+  schedule     Schedule @default(NONE)
+  h1Entries    H1Entry[]
   returns      SaleReturnItem[]
 }
 
@@ -207,6 +216,9 @@ model H1Entry {
   patientName String
   doctorName String
   doctorRegNo String  @default("")
+  doctorAddress String @default("")
+  saleItemId  String?
+  saleItem    SaleItem? @relation(fields: [saleItemId], references: [id])
 }
 
 model SupplierReturn {

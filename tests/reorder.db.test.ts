@@ -7,7 +7,6 @@ if (url) process.env.DATABASE_URL = url;
 describe.skipIf(!url)("reorder flow", async () => {
   if (!url) return;
   const { db } = await import("@/lib/db");
-  const { createSale } = await import("@/lib/sale");
   const { createReturn } = await import("@/lib/returnSale");
   const { recordPurchase } = await import("@/lib/purchase");
   const { getSuggestions, createDrafts, changeOrder } = await import("@/lib/reorderData");
@@ -28,8 +27,19 @@ describe.skipIf(!url)("reorder flow", async () => {
 
   it("drafts per distributor, does not suggest twice, and only the owner approves", async () => {
     await buy("P1", 10);
-    const sale = await createSale({ userId: user.id, payMode: "CASH", interState: false, lines: [{ productId: product.id, qty: 80, discountPct: 0 }] });
-    const item = await db.saleItem.findFirstOrThrow({ where: { saleId: sale.id } });
+    // Written directly: createSale takes the shared invoice counter, which other test files use in parallel.
+    const batch = await db.batch.findFirstOrThrow({ where: { productId: product.id } });
+    await db.batch.update({ where: { id: batch.id }, data: { qty: { decrement: 80 } } });
+    const zero = { discountPaise: 0, cgstPaise: 0, sgstPaise: 0, igstPaise: 0 };
+    const money = { ...zero, taxablePaise: 80000, totalPaise: 80000 };
+    const sale = await db.sale.create({
+      data: {
+        ...zero, invoiceNo: tag, userId: user.id, subtotalPaise: 80000, roundOffPaise: 0, totalPaise: 80000,
+        items: { create: { ...money, batchId: batch.id, qty: 80, unitMrpPaise: 1000, lineMrpPaise: 80000, gstRate: 0, costPaise: 48000 } },
+      },
+      include: { items: true },
+    });
+    const item = sale.items[0];
     await createReturn({ saleId: sale.id, userId: user.id, reason: "test", lines: [{ saleItemId: item.id, qty: 10 }] });
 
     // 70 net units over the 7-day minimum = 10/day; 30 on hand: 140 - 30 + 20 = 130 units.

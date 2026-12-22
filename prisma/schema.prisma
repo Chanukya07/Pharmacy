@@ -38,6 +38,7 @@ model User {
   adjustments  StockAdjustment[]
   sales        Sale[]
   returns      SaleReturn[]
+  orders       PurchaseOrder[]
 }
 
 model Setting {
@@ -75,6 +76,8 @@ model Product {
   reorderLevel Int      @default(0)   // in base units
   active       Boolean  @default(true)
   batches      Batch[]
+  barcodes     Barcode[]
+  orderItems   PurchaseOrderItem[]
   @@index([name])
   @@index([salt, strength])
 }
@@ -87,6 +90,7 @@ model Supplier {
   stateCode String     @default("36")
   purchases Purchase[]
   returns   SupplierReturn[]
+  orders    PurchaseOrder[]
 }
 
 model Purchase {
@@ -263,4 +267,43 @@ model StockAdjustment {
   newQty  Int
   reason  String
   @@index([date])
+}
+
+// A barcode on a strip or box. `units` is how many base units one scan adds to a bill.
+model Barcode {
+  code      String   @id
+  productId String
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  units     Int
+  createdAt DateTime @default(now())
+  @@index([productId])
+}
+
+enum OrderStatus {
+  DRAFT
+  APPROVED
+  CANCELLED
+}
+
+// A purchase order drafted for one distributor. It never changes stock.
+model PurchaseOrder {
+  id         String              @id @default(cuid())
+  supplierId String
+  supplier   Supplier            @relation(fields: [supplierId], references: [id])
+  userId     String
+  user       User                @relation(fields: [userId], references: [id])
+  status     OrderStatus         @default(DRAFT)
+  createdAt  DateTime            @default(now())
+  note       String              @default("")
+  items      PurchaseOrderItem[]
+}
+
+model PurchaseOrderItem {
+  id             String        @id @default(cuid())
+  orderId        String
+  order          PurchaseOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId      String
+  product        Product       @relation(fields: [productId], references: [id])
+  suggestedPacks Int
+  qtyPacks       Int
 }

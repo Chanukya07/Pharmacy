@@ -11,7 +11,7 @@ const stockOf = (p: Product & { batches: { qty: number; expiry: Date; mrpPaise: 
 const toInfo = (p: Product & { batches: { qty: number; expiry: Date; mrpPaise: number }[] }): DrugInfo => {
   const s = stockOf(p);
   return {
-    id: p.id, name: p.name, brand: p.brand, manufacturer: p.manufacturer, salt: p.salt, strength: p.strength,
+    id: p.id, name: p.name, brand: p.brand, manufacturer: p.manufacturer, salt: p.salt, strength: p.strength, form: p.form,
     packSize: p.packSize, hsn: p.hsn, gstRate: p.gstRate, schedule: p.schedule, mrpPaise: s.mrp, inStock: s.qty,
   };
 };

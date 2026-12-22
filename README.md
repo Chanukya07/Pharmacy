@@ -5,7 +5,7 @@ Billing and inventory for Indian medical stores. Next.js (App Router, TypeScript
 ## Features
 - Product master (salt, strength, pack size, HSN, GST, Schedule H/H1/X) with CSV/Excel import
 - Purchases with batch, expiry, MRP, rate, free quantity (manual or CSV/Excel import)
-- POS billing: search by name or salt, FEFO batch selection, discounts, strips or loose units
+- POS billing: keyboard search by name, salt or company (F2, arrows, Enter) showing stock, batch, expiry and MRP, FEFO batch selection, discounts, strips or loose units
 - GST invoice (HSN, CGST/SGST or IGST, place of supply, buyer GSTIN, round-off, amount in words): A4, A5, 80 mm, 58 mm print, PDF (A4/A5), WhatsApp share link. Old bills keep the product details as sold.
 - Same-composition alternatives that are in stock
 - Owner-only stock correction with reason and history

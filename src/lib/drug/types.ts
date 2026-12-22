@@ -12,7 +12,7 @@ export type DrugInfo = {
   schedule: "NONE" | "H" | "H1" | "X";
   mrpPaise?: number;
   inStock?: number; // base units, when known
-  batches?: { qty: number; mrpPaise: number }[]; // sellable batches, earliest expiry first
+  batches?: { qty: number; mrpPaise: number; batchNo?: string; expiry?: string }[]; // sellable batches, earliest expiry first
 };
 
 /** All medicine lookups go through this interface so a licensed data source can be swapped in. */

@@ -6,6 +6,7 @@ import { formatINR, invoiceTotals } from "@/lib/gst";
 import { addToCart, lineUnits, quoteLine, swapProduct, type CartLine as Line } from "@/lib/cart";
 import { DRAFT_KEY, type BillDraft } from "@/lib/draft";
 import BarcodeInput from "./BarcodeInput";
+import SearchBox from "./SearchBox";
 import type { DrugInfo } from "@/lib/drug/types";
 
 // A bill that was sent but not yet answered, so a lost connection or reload cannot lose it or bill it twice.
@@ -15,15 +16,12 @@ const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) =
 
 export default function Pos({ userId }: { userId: string }) {
   const router = useRouter();
-  const [q, setQ] = useState("");
-  const [hits, setHits] = useState<DrugInfo[]>([]);
   const [lines, setLines] = useState<Line[]>([]);
   const [cust, setCust] = useState({ name: "", phone: "", patient: "", doctor: "", reg: "", address: "", gstin: "", state: "" });
   const [payMode, setPayMode] = useState<"CASH" | "UPI" | "CARD" | "CREDIT">("CASH");
   const [inter, setInter] = useState(false);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
-  const box = useRef<HTMLInputElement>(null);
   const [draft, setDraft] = useState<BillDraft | null>(null);
   const [reviewed, setReviewed] = useState(false);
   const [savedId, setSavedId] = useState("");
@@ -47,12 +45,6 @@ export default function Pos({ userId }: { userId: string }) {
     setCust((c) => ({ ...c, patient: d.patientName ?? "", name: d.patientName ?? "", doctor: d.doctorName ?? "", reg: d.doctorRegNo ?? "" }));
   }, [userId]);
 
-  useEffect(() => {
-    if (q.trim().length < 2) { setHits([]); return; }
-    const t = setTimeout(async () => setHits(await (await fetch(`/api/search?q=${encodeURIComponent(q)}`)).json()), 150);
-    return () => clearTimeout(t);
-  }, [q]);
-
   const rx = lines.some((l) => l.p.schedule !== "NONE");
   const h1 = lines.some((l) => l.p.schedule === "H1" || l.p.schedule === "X");
 
@@ -62,7 +54,6 @@ export default function Pos({ userId }: { userId: string }) {
 
   function add(p: DrugInfo) {
     setLines((ls) => addToCart(ls, p, p.packSize));
-    setQ(""); setHits([]); box.current?.focus();
   }
   const set = (i: number, patch: Partial<Line>) => setLines((ls) => ls.map((l, k) => (k === i ? { ...l, ...patch } : l)));
   async function showAlts(i: number) {
@@ -113,22 +104,7 @@ export default function Pos({ userId }: { userId: string }) {
           </div>
         )}
         <BarcodeInput lines={lines} onItem={(p, units) => setLines((ls) => addToCart(ls, p, units))} />
-        <div className="relative">
-          <input ref={box} className="input py-3 text-base" autoFocus placeholder="Search medicine by name or salt…" value={q} onChange={(e) => setQ(e.target.value)} />
-          {hits.length > 0 && (
-            <ul className="absolute z-10 mt-1 max-h-80 w-full overflow-auto rounded-lg border bg-white shadow-lg">
-              {hits.map((d) => (
-                <li key={d.id}>
-                  <button type="button" disabled={!d.inStock} onClick={() => add(d)} className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm hover:bg-stone-50 disabled:opacity-50">
-                    <span><span className="font-medium">{d.name}</span> <span className="text-xs text-stone-500">{d.salt} {d.strength}</span>
-                      {d.schedule !== "NONE" && <span className="badge ml-1 bg-amber-100 text-amber-800">{d.schedule}</span>}</span>
-                    <span className="whitespace-nowrap text-xs">{d.inStock ? `${d.inStock} in stock · ${formatINR(d.mrpPaise ?? 0)}` : "Out of stock"}</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
+        <SearchBox onPick={add} />
 
         {lines.map((l, i) => (
           <div key={i} className="card space-y-2">

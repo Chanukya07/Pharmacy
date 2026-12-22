@@ -1,6 +1,7 @@
 import { requireUser } from "@/lib/auth";
 import Link from "next/link";
 import { db } from "@/lib/db";
+import { searchTerms, searchWhere } from "@/lib/search";
 import ProductForm from "./ProductForm";
 import ImportForm from "./ImportForm";
 import { toggleProduct } from "./actions";
@@ -9,7 +10,7 @@ export default async function Products({ searchParams }: { searchParams: Promise
   await requireUser();
   const { q = "", edit } = await searchParams;
   const rows = await db.product.findMany({
-    where: q ? { OR: [{ name: { contains: q, mode: "insensitive" } }, { salt: { contains: q, mode: "insensitive" } }, { brand: { contains: q, mode: "insensitive" } }] } : {},
+    where: searchWhere(searchTerms(q)),
     orderBy: { name: "asc" }, take: 200,
   });
   const editing = edit ? await db.product.findUnique({ where: { id: edit } }) : null;
@@ -18,7 +19,7 @@ export default async function Products({ searchParams }: { searchParams: Promise
       <h1 className="text-xl font-semibold">Products</h1>
       <ProductForm key={editing?.id ?? "new"} p={editing ?? undefined} />
       <ImportForm />
-      <form className="flex gap-2"><input name="q" defaultValue={q} placeholder="Search name, brand or salt" className="input max-w-sm" /><button className="btn-ghost">Search</button></form>
+      <form className="flex gap-2"><input name="q" defaultValue={q} placeholder="Search name, salt or company" className="input max-w-sm" /><button className="btn-ghost">Search</button></form>
       <div className="card overflow-x-auto p-0">
         <table className="w-full">
           <thead><tr><th className="th">Name</th><th className="th">Composition</th><th className="th">Pack</th><th className="th">HSN</th><th className="th">GST</th><th className="th">Sch.</th><th className="th"></th></tr></thead>

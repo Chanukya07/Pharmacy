@@ -81,7 +81,7 @@ export default function Pos() {
             <label className="flex items-center gap-2"><input type="checkbox" checked={reviewed} onChange={(e) => setReviewed(e.target.checked)} /> I have checked this bill against the prescription</label>
           </div>
         )}
-        <BarcodeInput onItem={(p, units) => setLines((ls) => addToCart(ls, p, units))} />
+        <BarcodeInput lines={lines} onItem={(p, units) => setLines((ls) => addToCart(ls, p, units))} />
         <div className="relative">
           <input ref={box} className="input py-3 text-base" autoFocus placeholder="Search medicine by name or salt…" value={q} onChange={(e) => setQ(e.target.value)} />
           {hits.length > 0 && (

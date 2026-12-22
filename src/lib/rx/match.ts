@@ -64,17 +64,25 @@ export function checkStrength(line: Pick<RxLine, "name" | "genericName" | "stren
   return claims.every(fits) ? "match" : "mismatch";
 }
 
-const LIQUID = /\b(syrup|syp|suspension|susp)\b/i;
-const INJECTION = /\b(injection|inj)\b/i;
-const SOLID = /\b(tablets?|tabs?|capsules?|caps?)\b/i;
+// Checked in order: "eye drops" before liquid, "rotacaps" before capsule.
+const FORMS: [string, RegExp][] = [
+  ["drops", /\bdrops?\b/i], ["inhaled", /\b(inhaler|rotacaps?|respules?)\b/i], ["topical", /\b(gel|ointment|oint|cream|lotion)\b/i],
+  ["spray", /\bspray\b/i], ["injection", /\b(injection|inj)\b/i], ["liquid", /\b(syrup|syp|suspension|susp)\b/i],
+  ["powder", /\b(powder|sachets?)\b/i], ["solid", /\b(tablets?|tabs?|capsules?|caps?)\b/i],
+];
+const formOf = (s: string) => FORMS.find(([, re]) => re.test(s))?.[0] ?? null;
 
 /** True when the written dosage form plainly disagrees with the product's. */
-export function formConflict(line: Pick<RxLine, "name">, p: Pick<DrugInfo, "form">): boolean {
-  if (!p.form) return false;
-  const written = SOLID.test(line.name) ? "solid" : LIQUID.test(line.name) ? "liquid" : INJECTION.test(line.name) ? "injection" : null;
-  const have = /tablet|capsule/i.test(p.form) ? "solid" : /syrup|suspension/i.test(p.form) ? "liquid" : /injection/i.test(p.form) ? "injection" : "other";
-  return written !== null && written !== have;
+export function formConflict(line: Pick<RxLine, "name">, p: Pick<DrugInfo, "form"> & { name?: string }): boolean {
+  const written = formOf(line.name);
+  if (!written || !p.form) return false;
+  // "Digene Gel" is filed as a syrup: the same word in the product's own name is not a conflict.
+  return written !== (formOf(p.form) ?? "other") && written !== formOf(p.name ?? "");
 }
+
+const VARIANT = /\b(sr|xr|cr|mr|er|xl|pr|la|od|dsr|dr|ds|plus|forte)\b/g;
+/** Release type and variant words. "Glycomet SR" and "Glycomet" are different medicines. */
+export const variantKey = (s: string) => [...spaced(s).matchAll(VARIANT)].map((m) => m[0]).sort().join("+");
 
 /** Why choosing this product needs the pharmacist's explicit confirmation (empty when it does not). */
 export function conflicts(line: RxLine, p: DrugInfo, expectedSalt: string): string[] {
@@ -82,6 +90,7 @@ export function conflicts(line: RxLine, p: DrugInfo, expectedSalt: string): stri
   if (checkStrength(line, p) === "mismatch") out.push(`Strength differs: written "${writtenStrength(line)}", product is ${p.strength || "not recorded"}`);
   if (expectedSalt && p.salt && saltKey(p.salt) !== expectedSalt) out.push(`Composition differs: product contains ${p.salt}`);
   if (formConflict(line, p)) out.push(`Form differs: product is ${p.form}`);
+  if (variantKey(line.name) !== variantKey(p.name)) out.push(`Variant differs: written "${line.name}", product is ${p.name}`);
   return out;
 }
 
@@ -145,9 +154,11 @@ export async function matchLine(provider: DrugDataProvider, rx: RxLine): Promise
   if (!candidates.length) return { rx, status: "unmatched", product: null, candidates: [], alternatives: [], expectedSalt, notes: [...notes, "No matching product — search and pick one, or leave it off"] };
 
   const best = pool[0];
-  const product = best && !partial && !conflicts(rx, best, expectedSalt).length ? best : null;
+  // A brand we do not stock is never swapped for another on our own: that is the pharmacist's call.
+  const otherBrand = !byName.length && !partial && saltKey(rx.name) !== expectedSalt;
+  const product = best && !partial && !otherBrand && !conflicts(rx, best, expectedSalt).length ? best : null;
   if (!product) {
-    notes.push(partial && pool.length ? "Name only partly matches — pick the right product" : (best ? conflicts(rx, best, expectedSalt)[0] : undefined) ?? "Pick the right product");
+    notes.push(otherBrand ? `"${rx.name}" is not stocked. Choose a listed product only if it is a right substitute` : partial && pool.length ? "Name only partly matches — pick the right product" : (best ? conflicts(rx, best, expectedSalt)[0] : undefined) ?? "Pick the right product");
     return { rx, status: "check", product: null, candidates: candidates.slice(0, 8), alternatives: [], expectedSalt, notes };
   }
 

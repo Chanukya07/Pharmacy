@@ -7,7 +7,7 @@ export default function ProductForm({ p }: { p?: Product }) {
     <div><label className="label">{label}</label><input name={name} type={type} defaultValue={def} className="input" required={name === "name"} /></div>
   );
   return (
-    <ActionForm action={saveProduct} className="card grid grid-cols-2 gap-3 md:grid-cols-4">
+    <ActionForm action={saveProduct} keepValues clearOnSuccess={!p} className="card grid grid-cols-2 gap-3 md:grid-cols-4">
       {p && <input type="hidden" name="id" value={p.id} />}
       {f("name", "Medicine name", p?.name)}
       {f("brand", "Brand", p?.brand)}

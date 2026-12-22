@@ -2,13 +2,18 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { submitSale } from "./actions";
-import { computeLine, formatINR, invoiceTotals } from "@/lib/gst";
-import { addToCart, lineUnits, swapProduct, type CartLine as Line } from "@/lib/cart";
+import { formatINR, invoiceTotals } from "@/lib/gst";
+import { addToCart, lineUnits, quoteLine, swapProduct, type CartLine as Line } from "@/lib/cart";
 import { DRAFT_KEY, type BillDraft } from "@/lib/draft";
 import BarcodeInput from "./BarcodeInput";
 import type { DrugInfo } from "@/lib/drug/types";
 
-export default function Pos() {
+// A bill that was sent but not yet answered, so a lost connection or reload cannot lose it or bill it twice.
+const PENDING_KEY = "pendingBill";
+// Not randomUUID: that is missing on plain http, which a shop network uses.
+const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
+
+export default function Pos({ userId }: { userId: string }) {
   const router = useRouter();
   const [q, setQ] = useState("");
   const [hits, setHits] = useState<DrugInfo[]>([]);
@@ -21,17 +26,26 @@ export default function Pos() {
   const box = useRef<HTMLInputElement>(null);
   const [draft, setDraft] = useState<BillDraft | null>(null);
   const [reviewed, setReviewed] = useState(false);
+  const [savedId, setSavedId] = useState("");
+  const requestId = useRef("");
 
   // Load a pre-filled draft once. It is removed so a reload starts a clean bill.
   useEffect(() => {
     const raw = sessionStorage.getItem(DRAFT_KEY);
-    if (!raw) return;
+    if (!raw) {
+      const pending = JSON.parse(sessionStorage.getItem(PENDING_KEY) ?? "null");
+      if (pending?.userId !== userId) return;
+      requestId.current = pending.requestId;
+      setLines(pending.lines); setCust(pending.cust); setPayMode(pending.payMode); setInter(pending.inter);
+      setErr("The last save got no reply. Press Save again: it will not be billed twice.");
+      return;
+    }
     sessionStorage.removeItem(DRAFT_KEY);
     const d: BillDraft = JSON.parse(raw);
     setDraft(d);
     setLines(d.lines.reduce((c, l) => addToCart(c, l.product, l.units), [] as Line[]));
     setCust((c) => ({ ...c, patient: d.patientName ?? "", name: d.patientName ?? "", doctor: d.doctorName ?? "", reg: d.doctorRegNo ?? "" }));
-  }, []);
+  }, [userId]);
 
   useEffect(() => {
     if (q.trim().length < 2) { setHits([]); return; }
@@ -39,16 +53,11 @@ export default function Pos() {
     return () => clearTimeout(t);
   }, [q]);
 
-  const qtyOf = lineUnits;
   const rx = lines.some((l) => l.p.schedule !== "NONE");
 
-  const calcs = useMemo(() => lines.map((l) => {
-    const qty = lineUnits(l);
-    return qty > 0 && l.p.mrpPaise
-      ? computeLine({ qty, packSize: l.p.packSize, mrpPaise: l.p.mrpPaise, discountPct: Number(l.disc || 0), gstRate: l.p.gstRate, interState: inter })
-      : null;
-  }), [lines, inter]);
-  const totals = invoiceTotals(calcs.filter((c) => c !== null));
+  const quotes = useMemo(() => lines.map((l) => quoteLine(l, inter)), [lines, inter]);
+  const totals = invoiceTotals(quotes.flatMap((x) => x.parts ?? []));
+  const blocked = quotes.some((x) => x.problem);
 
   function add(p: DrugInfo) {
     setLines((ls) => addToCart(ls, p, p.packSize));
@@ -60,15 +69,35 @@ export default function Pos() {
     set(i, { alts });
   }
 
+  function startNewBill() {
+    sessionStorage.removeItem(PENDING_KEY);
+    requestId.current = "";
+    setLines([]); setErr(""); setSavedId("");
+  }
+
   async function save() {
-    setErr(""); setBusy(true);
-    const res = await submitSale({
-      customerName: cust.name, customerPhone: cust.phone, patientName: cust.patient || cust.name, doctorName: cust.doctor, doctorRegNo: cust.reg,
-      payMode, interState: inter,
-      lines: lines.map((l) => ({ productId: l.p.id, qty: qtyOf(l), discountPct: Number(l.disc || 0) })),
-    });
-    setBusy(false);
-    if (res.error) setErr(res.error); else router.push(`/sales/${res.id}`);
+    setErr(""); setSavedId(""); setBusy(true);
+    requestId.current ||= newId();
+    sessionStorage.setItem(PENDING_KEY, JSON.stringify({ userId, requestId: requestId.current, lines, cust, payMode, inter }));
+    try {
+      const res = await submitSale({
+        customerName: cust.name, customerPhone: cust.phone, patientName: cust.patient || cust.name, doctorName: cust.doctor, doctorRegNo: cust.reg,
+        payMode, interState: inter, requestId: requestId.current, expectedTotalPaise: totals.totalPaise,
+        lines: lines.map((l) => ({ productId: l.p.id, qty: lineUnits(l), discountPct: Number(l.disc || 0) })),
+      });
+      if (!res) return; // signed out: the pending bill is restored after signing in
+      sessionStorage.removeItem(PENDING_KEY);
+      if (res.id) return router.push(`/sales/${res.id}`); // stay busy until the invoice opens
+      setErr(res.error ?? "Could not save"); setSavedId(res.savedId ?? "");
+      if (res.stale) {
+        const fresh: DrugInfo[] = await (await fetch(`/api/search?ids=${lines.map((l) => l.p.id).join(",")}`)).json();
+        setLines((ls) => ls.map((l) => ({ ...l, p: fresh.find((f) => f.id === l.p.id) ?? l.p })));
+      }
+      setBusy(false);
+    } catch {
+      setErr("No reply from the server. Check the connection, then press Save again: it will not be billed twice.");
+      setBusy(false);
+    }
   }
 
   return (
@@ -111,9 +140,10 @@ export default function Pos() {
               <div><label className="label">Packs</label><input type="number" min="0" className="input" value={l.packs} onChange={(e) => set(i, { packs: e.target.value })} /></div>
               <div><label className="label">Loose</label><input type="number" min="0" className="input" value={l.loose} onChange={(e) => set(i, { loose: e.target.value })} /></div>
               <div><label className="label">Disc %</label><input type="number" min="0" max="100" className="input" value={l.disc} onChange={(e) => set(i, { disc: e.target.value })} /></div>
-              <div className="text-right text-sm font-medium">{calcs[i] ? formatINR(calcs[i]!.totalPaise) : "—"}</div>
+              <div className="text-right text-sm font-medium">{quotes[i].parts ? formatINR(quotes[i].parts!.reduce((a, c) => a + c.totalPaise, 0)) : "—"}</div>
             </div>
-            {qtyOf(l) > (l.p.inStock ?? 0) && <p className="text-xs text-red-600">Only {l.p.inStock} units available.</p>}
+            {quotes[i].problem && <p role="alert" className="text-xs text-red-600">{quotes[i].problem}</p>}
+            {(quotes[i].parts?.length ?? 0) > 1 && new Set(l.p.batches?.map((b) => b.mrpPaise)).size > 1 && <p className="text-xs text-amber-800">Batches have different MRPs. Each is charged at its own.</p>}
             <button type="button" className="text-xs underline" onClick={() => showAlts(i)}>Show alternatives (same composition, in stock)</button>
             {l.alts && (l.alts.length === 0 ? <p className="text-xs" style={{ color: "var(--muted)" }}>No in-stock alternatives.</p> : (
               <ul className="divide-y rounded-lg border text-sm">
@@ -157,8 +187,9 @@ export default function Pos() {
             <div className="flex justify-between"><dt>Round off</dt><dd>{formatINR(totals.roundOffPaise)}</dd></div>
             <div className="flex justify-between border-t pt-2 text-lg font-semibold"><dt>Total</dt><dd>{formatINR(totals.totalPaise)}</dd></div>
           </dl>
-          {err && <p className="text-sm text-red-600">{err}</p>}
-          <button className="btn w-full py-3" disabled={busy || !lines.length || (!!draft && !reviewed)} onClick={save}>{busy ? "Saving…" : "Save & print"}</button>
+          {err && <p role="alert" className="text-sm text-red-600">{err}</p>}
+          {savedId && (<div className="flex gap-2"><a className="btn-ghost" href={`/sales/${savedId}`}>Open saved bill</a><button type="button" className="btn-ghost" onClick={startNewBill}>Start new bill</button></div>)}
+          <button className="btn w-full py-3" disabled={busy || !lines.length || blocked || (!!draft && !reviewed)} onClick={save}>{busy ? "Saving…" : "Save & print"}</button>
         </div>
       </aside>
     </div>

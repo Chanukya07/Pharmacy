@@ -1,6 +1,7 @@
 import { db } from "./db";
 import { refundAmount, returnShare } from "./returns";
 import { UserError } from "./errors";
+import { lockBatches, TX_OPTIONS } from "./lock";
 
 /** Returns items from a bill: restores batch stock and records a credit note. Omit lines to cancel the bill. */
 export async function createReturn(input: { saleId: string; userId: string; reason: string; lines?: { saleItemId: string; qty: number }[] }) {
@@ -10,6 +11,8 @@ export async function createReturn(input: { saleId: string; userId: string; reas
     await tx.$queryRaw`SELECT id FROM "Sale" WHERE id = ${input.saleId} FOR UPDATE`;
     const sale = await tx.sale.findUnique({ where: { id: input.saleId }, include: { items: { include: { returns: true } }, returns: true } });
     if (!sale) throw new UserError("Bill not found");
+    const batches = await tx.batch.findMany({ where: { id: { in: sale.items.map((i) => i.batchId) } }, select: { productId: true } });
+    await lockBatches(tx, batches.map((b) => b.productId));
 
     const done = (i: (typeof sale.items)[number]) => i.returns.reduce((a, r) => a + r.qty, 0);
     const wanted = input.lines ?? sale.items.map((i) => ({ saleItemId: i.id, qty: i.qty - done(i) }));
@@ -34,5 +37,5 @@ export async function createReturn(input: { saleId: string; userId: string; reas
         reason: input.reason.trim(), refundPaise, items: { create: items },
       },
     });
-  });
+  }, TX_OPTIONS);
 }

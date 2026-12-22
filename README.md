@@ -16,6 +16,13 @@ Billing and inventory for Indian medical stores. Next.js (App Router, TypeScript
 - Reports: daily sales, profit by item and batch, GST summary and GSTR-1 style CSV, stock valuation
 - Owner and staff logins (owner-only: reports, settings, users)
 
+## Barcode billing
+On the bill screen, scan a strip or box to add it; the batch is chosen first-expiry-first-out and shown under the scan box. An unknown code can be linked to a product on the spot. **Barcodes** lists and searches links. Anyone can link a new code; only the owner can unlink or reassign one.
+
+- **USB scanner:** must type the code and press Enter (the usual default). No field needs to be clicked. A burst of 6 or more characters with under 50 ms between keys is read as a scan, and the field it landed in is restored. Shorter or slower input (e.g. some Bluetooth scanners) works if the barcode box is clicked first.
+- **Camera:** tap Camera. Browsers allow it only on `https://` or `localhost`, so a phone on your shop Wi-Fi needs HTTPS.
+- **GS1:** DataMatrix / GS1-128 text starting with AI `01` (also the `(01)` form and Digital Link `/01/` URLs) is reduced to its GTIN, so it matches the EAN-13 (or UPC-A) link. Batch, expiry and serial in the code are ignored: stock batches are still picked by expiry. GS1 data without a leading `01` and other QR text are rejected. UPC-E is not expanded.
+
 ## Setup (local, works offline)
 Requires Node 20+ and PostgreSQL 14+.
 

@@ -12,6 +12,8 @@ export default function InvoiceView({ inv, fmt, duplicate }: { inv: Invoice; fmt
     <div className="mx-auto bg-white p-3" style={{ width, maxWidth: "100%", fontSize: small, color: "#111" }}>
       <style>{`@media print { @page { size: ${page}; margin: ${thermal ? "2mm" : "8mm"}; } }`}</style>
       <div className="text-center">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        {s.logo && <img src={s.logo} alt="" style={{ margin: "0 auto", maxHeight: thermal ? "32px" : "48px", maxWidth: "60%" }} />}
         <div style={{ fontSize: thermal ? "14px" : "18px", fontWeight: 700 }}>{s.storeName}</div>
         {s.address && <div>{s.address}</div>}
         <div>{[s.phone && `Ph: ${s.phone}`, s.gstin && `GSTIN: ${s.gstin}`, s.dlNo && `DL: ${s.dlNo}`].filter(Boolean).join(" · ")}</div>
@@ -24,6 +26,7 @@ export default function InvoiceView({ inv, fmt, duplicate }: { inv: Invoice; fmt
       {(sale.customer || sale.doctor) && (
         <div className="mb-2">
           {sale.customer && <div>Customer: {sale.customer.name} {sale.customer.phone && `(${sale.customer.phone})`}</div>}
+          {sale.customer?.address && <div>Address: {sale.customer.address}</div>}
           {sale.patientName && <div>Patient: {sale.patientName}</div>}
           {sale.doctor && <div>Doctor: Dr. {sale.doctor.name} {sale.doctor.regNo && `(Reg. ${sale.doctor.regNo})`}</div>}
         </div>
@@ -39,11 +42,11 @@ export default function InvoiceView({ inv, fmt, duplicate }: { inv: Invoice; fmt
         </div>
       ) : (
         <table className="w-full border-collapse">
-          <thead><tr className="border-b text-left">{["#", "Item", "HSN", "Batch", "Exp", "Qty", "MRP", "Disc", "GST%", "Amount"].map((h) => <th key={h} className="py-1 pr-1">{h}</th>)}</tr></thead>
+          <thead><tr className="border-b text-left">{["#", "Item", "Pack", "HSN", "Batch", "Exp", "Qty", "MRP", "Disc", "GST%", "Amount"].map((h) => <th key={h} className="py-1 pr-1">{h}</th>)}</tr></thead>
           <tbody>
             {sale.items.map((i, n) => (
               <tr key={i.id} className="border-b">
-                <td className="py-1 pr-1">{n + 1}</td><td className="pr-1">{i.batch.product.name}</td><td className="pr-1">{i.batch.product.hsn}</td>
+                <td className="py-1 pr-1">{n + 1}</td><td className="pr-1">{i.batch.product.name}</td><td className="pr-1">{i.batch.product.packSize}</td><td className="pr-1">{i.batch.product.hsn}</td>
                 <td className="pr-1">{i.batch.batchNo}</td><td className="pr-1">{mmYY(i.batch.expiry)}</td><td className="pr-1">{i.qty}</td>
                 <td className="pr-1">{formatINR(i.lineMrpPaise)}</td><td className="pr-1">{i.discountPaise ? formatINR(i.discountPaise) : "-"}</td>
                 <td className="pr-1">{i.gstRate}</td><td className="text-right">{formatINR(i.totalPaise)}</td>
@@ -66,8 +69,13 @@ export default function InvoiceView({ inv, fmt, duplicate }: { inv: Invoice; fmt
           <tbody>{slabs.map((g) => (<tr key={g.rate}><td>{g.rate}%</td><td>{formatINR(g.taxablePaise)}</td><td>{formatINR(sale.interState ? g.igstPaise : g.cgstPaise)}</td><td>{sale.interState ? "" : formatINR(g.sgstPaise)}</td></tr>))}</tbody></table>
       )}
       <div className="mt-3 border-t pt-1 text-center" style={{ fontSize: "10px" }}>
-        {sale.items.some((i) => i.batch.product.schedule !== "NONE") && <div>Schedule H/H1 drugs sold on the prescription of a registered medical practitioner.</div>}
+        {inv.upiQr && (<div>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={inv.upiQr} alt="UPI payment QR code" style={{ margin: "0 auto", width: thermal ? "110px" : "100px" }} />
+          <div>Scan to pay {formatINR(inv.due)} · {s.upiId}</div></div>)}
+        {inv.scheduled && <div>Schedule H/H1 drugs sold on the prescription of a registered medical practitioner.</div>}
         <div>{s.footerNote}</div><div>E. &amp; O.E. {s.pharmacist && `· Pharmacist: ${s.pharmacist}`}</div>
+        {!thermal && <div className="mt-6 text-right">For {s.storeName}<br /><br />Authorised signatory</div>}
       </div>
     </div>
   );

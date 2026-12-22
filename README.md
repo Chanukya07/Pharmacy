@@ -8,6 +8,8 @@ Billing and inventory for Indian medical stores. Next.js (App Router, TypeScript
 - POS billing: search by name or salt, FEFO batch selection, discounts, strips or loose units
 - GST invoice (HSN, CGST/SGST or IGST, round-off, amount in words): A4, A5, 80 mm, 58 mm print, PDF, WhatsApp share link
 - Same-composition alternatives that are in stock
+- Owner-only stock correction with reason and history
+- Optional store logo and UPI payment QR (UPI and credit bills) on invoices
 - Batch-wise stock, low-stock and near-expiry alerts, expiry returns to supplier
 - Sales returns and bill cancellation with credit notes (owner only); stock goes back to the same batch
 - Customers, doctors, Schedule H/H1 register (patient and doctor required for scheduled drugs)

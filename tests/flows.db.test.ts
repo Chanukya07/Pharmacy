@@ -40,4 +40,14 @@ describe.skipIf(!url)("sale, return and purchase flows", async () => {
     expect(first.refundPaise + rest.refundPaise).toBe(sale.totalPaise);
     await expect(createReturn({ saleId: sale.id, userId: user.id, reason: "again" })).rejects.toThrow("already fully returned");
   });
+
+  it("corrects stock with a record, and refuses a stale count", async () => {
+    const { adjustStock } = await import("@/lib/adjust");
+    const batch = await db.batch.findFirstOrThrow({ where: { productId: product.id } });
+    const fix = (expectedQty: number, newQty: number) => adjustStock({ batchId: batch.id, userId: user.id, expectedQty, newQty, reason: "count" });
+    await fix(batch.qty, batch.qty - 2);
+    expect(await stock()).toBe(batch.qty - 2);
+    await expect(fix(batch.qty, 1)).rejects.toThrow("Stock changed");
+    expect(await db.stockAdjustment.count({ where: { batchId: batch.id } })).toBe(1);
+  });
 });

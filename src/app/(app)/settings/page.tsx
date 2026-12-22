@@ -17,6 +17,14 @@ export default async function Settings() {
         {t("pharmacist", "Pharmacist name / reg. no.", s.pharmacist)}{t("invoicePrefix", "Invoice prefix", s.invoicePrefix)}
         <div><label className="label">Default print format</label><select name="printFormat" defaultValue={s.printFormat} className="input">{["A4", "A5", "80mm", "58mm"].map((f) => <option key={f}>{f}</option>)}</select></div>
         {t("lowStockLevel", "Low stock level (units)", s.lowStockLevel)}{t("nearExpiryDays", "Near-expiry window (days)", s.nearExpiryDays)}{t("footerNote", "Invoice footer", s.footerNote)}
+        {t("upiId", "UPI ID for payment QR (optional)", s.upiId)}
+        <div>
+          <label className="label">Logo (PNG or JPEG, under 200 KB)</label>
+          <input type="file" name="logo" accept="image/png,image/jpeg" className="text-sm" />
+          {s.logo && (<div className="mt-1 flex items-center gap-2">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={s.logo} alt="Current logo" className="h-10" /><label className="text-xs"><input type="checkbox" name="removeLogo" /> Remove</label></div>)}
+        </div>
         <div className="flex items-end"><button className="btn">Save</button></div>
       </ActionForm>
       <div className="card space-y-3">

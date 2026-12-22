@@ -2,6 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { hashPassword, requireOwner } from "@/lib/auth";
+import { isUpiId, logoDataUrl } from "@/lib/branding";
 import { attempt, UserError, type FormState } from "@/lib/errors";
 
 const s = (fd: FormData, k: string) => String(fd.get(k) ?? "").trim();
@@ -14,6 +15,11 @@ export async function saveStore(_: FormState, fd: FormData): Promise<FormState> 
       dlNo: s(fd, "dlNo"), pharmacist: s(fd, "pharmacist"), invoicePrefix: s(fd, "invoicePrefix") || "INV", printFormat: s(fd, "printFormat"),
       footerNote: s(fd, "footerNote"), lowStockLevel: Number(fd.get("lowStockLevel")) || 10, nearExpiryDays: Number(fd.get("nearExpiryDays")) || 90,
     };
+    const upiId = s(fd, "upiId");
+    if (upiId && !isUpiId(upiId)) throw new UserError("UPI ID should look like name@bank");
+    const file = fd.get("logo") as File | null;
+    const logo = file?.size ? logoDataUrl(Buffer.from(await file.arrayBuffer())) : fd.get("removeLogo") ? "" : undefined;
+    Object.assign(data, { upiId, ...(logo === undefined ? {} : { logo }) });
     await db.setting.upsert({ where: { id: 1 }, update: data, create: { id: 1, ...data } });
     revalidatePath("/settings");
   });

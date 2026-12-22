@@ -5,6 +5,7 @@ export type DrugInfo = {
   manufacturer: string;
   salt: string;
   strength: string;
+  form?: string; // Tablet, Capsule, Syrup...
   packSize: number;
   hsn: string;
   gstRate: number;

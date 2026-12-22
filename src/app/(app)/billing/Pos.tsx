@@ -3,10 +3,10 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { submitSale } from "./actions";
 import { computeLine, formatINR, invoiceTotals } from "@/lib/gst";
-import { toBaseUnits } from "@/lib/stock";
+import { addToCart, lineUnits, swapProduct, type CartLine as Line } from "@/lib/cart";
+import { DRAFT_KEY, type BillDraft } from "@/lib/draft";
+import BarcodeInput from "./BarcodeInput";
 import type { DrugInfo } from "@/lib/drug/types";
-
-type Line = { p: DrugInfo; packs: string; loose: string; disc: string; alts?: DrugInfo[] };
 
 export default function Pos() {
   const router = useRouter();
@@ -19,6 +19,19 @@ export default function Pos() {
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
   const box = useRef<HTMLInputElement>(null);
+  const [draft, setDraft] = useState<BillDraft | null>(null);
+  const [reviewed, setReviewed] = useState(false);
+
+  // Load a pre-filled draft once. It is removed so a reload starts a clean bill.
+  useEffect(() => {
+    const raw = sessionStorage.getItem(DRAFT_KEY);
+    if (!raw) return;
+    sessionStorage.removeItem(DRAFT_KEY);
+    const d: BillDraft = JSON.parse(raw);
+    setDraft(d);
+    setLines(d.lines.reduce((c, l) => addToCart(c, l.product, l.units), [] as Line[]));
+    setCust((c) => ({ ...c, patient: d.patientName ?? "", name: d.patientName ?? "", doctor: d.doctorName ?? "", reg: d.doctorRegNo ?? "" }));
+  }, []);
 
   useEffect(() => {
     if (q.trim().length < 2) { setHits([]); return; }
@@ -26,11 +39,11 @@ export default function Pos() {
     return () => clearTimeout(t);
   }, [q]);
 
-  const qtyOf = (l: Line) => toBaseUnits(Number(l.packs || 0), Number(l.loose || 0), l.p.packSize);
+  const qtyOf = lineUnits;
   const rx = lines.some((l) => l.p.schedule !== "NONE");
 
   const calcs = useMemo(() => lines.map((l) => {
-    const qty = toBaseUnits(Number(l.packs || 0), Number(l.loose || 0), l.p.packSize);
+    const qty = lineUnits(l);
     return qty > 0 && l.p.mrpPaise
       ? computeLine({ qty, packSize: l.p.packSize, mrpPaise: l.p.mrpPaise, discountPct: Number(l.disc || 0), gstRate: l.p.gstRate, interState: inter })
       : null;
@@ -38,7 +51,7 @@ export default function Pos() {
   const totals = invoiceTotals(calcs.filter((c) => c !== null));
 
   function add(p: DrugInfo) {
-    setLines((ls) => [...ls, { p, packs: "1", loose: "0", disc: "0" }]);
+    setLines((ls) => addToCart(ls, p, p.packSize));
     setQ(""); setHits([]); box.current?.focus();
   }
   const set = (i: number, patch: Partial<Line>) => setLines((ls) => ls.map((l, k) => (k === i ? { ...l, ...patch } : l)));
@@ -61,6 +74,14 @@ export default function Pos() {
   return (
     <div className="grid gap-4 lg:grid-cols-[1fr_320px]">
       <div className="space-y-3">
+        {draft && (
+          <div className="card space-y-2 border-amber-300 bg-amber-50 text-sm">
+            <div className="font-medium">Pre-filled from a prescription. Check every medicine, strength and quantity against the paper.</div>
+            {draft.warnings.map((w, i) => <div key={i} className="text-amber-800">• {w}</div>)}
+            <label className="flex items-center gap-2"><input type="checkbox" checked={reviewed} onChange={(e) => setReviewed(e.target.checked)} /> I have checked this bill against the prescription</label>
+          </div>
+        )}
+        <BarcodeInput lines={lines} onItem={(p, units) => setLines((ls) => addToCart(ls, p, units))} />
         <div className="relative">
           <input ref={box} className="input py-3 text-base" autoFocus placeholder="Search medicine by name or salt…" value={q} onChange={(e) => setQ(e.target.value)} />
           {hits.length > 0 && (
@@ -99,7 +120,7 @@ export default function Pos() {
                 {l.alts.map((a) => (
                   <li key={a.id} className="flex items-center justify-between gap-2 px-3 py-1.5">
                     <span>{a.name} <span className="text-xs text-stone-500">{a.manufacturer} · {a.inStock} in stock · {formatINR(a.mrpPaise ?? 0)}</span></span>
-                    <button className="btn-ghost" onClick={() => { setLines((ls) => ls.map((x, k) => (k === i ? { p: a, packs: x.packs, loose: x.loose, disc: x.disc } : x))); }}>Use</button>
+                    <button className="btn-ghost" onClick={() => setLines((ls) => swapProduct(ls, i, a))}>Use</button>
                   </li>
                 ))}
               </ul>
@@ -137,7 +158,7 @@ export default function Pos() {
             <div className="flex justify-between border-t pt-2 text-lg font-semibold"><dt>Total</dt><dd>{formatINR(totals.totalPaise)}</dd></div>
           </dl>
           {err && <p className="text-sm text-red-600">{err}</p>}
-          <button className="btn w-full py-3" disabled={busy || !lines.length} onClick={save}>{busy ? "Saving…" : "Save & print"}</button>
+          <button className="btn w-full py-3" disabled={busy || !lines.length || (!!draft && !reviewed)} onClick={save}>{busy ? "Saving…" : "Save & print"}</button>
         </div>
       </aside>
     </div>

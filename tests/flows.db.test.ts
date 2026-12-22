@@ -50,4 +50,10 @@ describe.skipIf(!url)("sale, return and purchase flows", async () => {
     await expect(fix(batch.qty, 1)).rejects.toThrow("Stock changed");
     expect(await db.stockAdjustment.count({ where: { batchId: batch.id } })).toBe(1);
   });
+
+  it("gives bills saved at the same moment different invoice numbers", async () => {
+    const one = () => createSale({ userId: user.id, payMode: "CASH", interState: false, lines: [{ productId: product.id, qty: 1, discountPct: 0 }] });
+    const bills = await Promise.all([one(), one(), one(), one()]);
+    expect(new Set(bills.map((b) => b.invoiceNo)).size).toBe(4);
+  });
 });

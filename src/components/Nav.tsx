@@ -4,8 +4,8 @@ import { usePathname } from "next/navigation";
 import { useState } from "react";
 
 const items = [
-  ["/", "Dashboard"], ["/billing", "New Bill"], ["/sales", "Sales"], ["/products", "Products"],
-  ["/purchases", "Purchases"], ["/stock", "Stock"], ["/customers", "Customers"], ["/doctors", "Doctors"],
+  ["/", "Dashboard"], ["/billing", "New Bill"], ["/prescription", "Scan Rx"], ["/sales", "Sales"], ["/products", "Products"],
+  ["/purchases", "Purchases"], ["/stock", "Stock"], ["/reorder", "Reorder"], ["/barcodes", "Barcodes"], ["/customers", "Customers"], ["/doctors", "Doctors"],
   ["/h1", "H1 Register"], ["/reports", "Reports", "owner"], ["/settings", "Settings", "owner"],
 ] as const;
 

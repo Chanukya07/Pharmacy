@@ -79,6 +79,8 @@ async function main() {
   await addUser(username, "Owner", "OWNER", "SEED_OWNER_PASSWORD");
   if (process.env.SEED_STAFF_PASSWORD) await addUser("staff", "Counter Staff", "STAFF", "SEED_STAFF_PASSWORD");
 
+  if (process.env.SEED_SAMPLES === "no") return;
+
   const sup = (await db.supplier.findFirst({ where: { name: "Sample Distributors" } })) ??
     (await db.supplier.create({ data: { name: "Sample Distributors", gstin: "36AAAAA0000A1Z5", stateCode: "36", phone: "9000000000" } }));
 

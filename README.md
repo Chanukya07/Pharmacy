@@ -33,7 +33,19 @@ The Reorder page lists medicines that will run out within the next N days (defau
 - Draft and approved orders count as "on order" until a purchase of that medicine from that distributor is entered after the order (part deliveries close the line too), or for 30 days.
 - Owner and staff can draft, edit, print and export CSV; only the owner approves. Nothing is sent automatically and stock never changes.
 
-## Setup (local, works offline)
+## Shop computer (Windows), runs without internet
+Internet is needed only to install and update.
+
+1. Install [Node.js LTS](https://nodejs.org) and [PostgreSQL](https://www.postgresql.org/download/windows/). Keep the default port 5432 and write down the password you choose.
+2. Download this project (Code → Download ZIP) and unzip it, for example to `C:\pharmacy`.
+3. Double-click `windows\install.bat` and answer the questions.
+4. Every day, double-click `windows\start.bat`. It takes a backup, then opens the app. Keep the window open.
+
+To open it when Windows starts: press Win+R, type `shell:startup`, and put a shortcut to `start.bat` there. To update: close the app, copy the new files over the folder (keep `.env` and `backups`), and run `install.bat` again.
+
+Without internet, everything works except **Scan Rx** (it reads the photo online) and sending on WhatsApp.
+
+## Setup by hand (Mac, Linux, developers)
 Requires Node 20+ and PostgreSQL 14+.
 
 ```bash
